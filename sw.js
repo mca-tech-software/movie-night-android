@@ -1,18 +1,18 @@
 /**
  * Movie Night Android — Service Worker (GitHub Pages Relative Paths)
  */
-const CACHE_NAME = "movie-night-android-v1";
+const CACHE_NAME = "movie-night-android-v3";
 const CORE_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=1",
-  "./storage.js?v=1",
-  "./importer.js?v=1",
-  "./app.js?v=1",
-  "./manifest.json?v=1",
-  "./icon-192.png?v=1",
-  "./icon-512.png?v=1",
-  "./icon-maskable-512.png?v=1"
+  "./styles.css?v=3",
+  "./storage.js?v=3",
+  "./importer.js?v=3",
+  "./app.js?v=3",
+  "./manifest.json?v=3",
+  "./icon-192.png?v=3",
+  "./icon-512.png?v=3",
+  "./icon-maskable-512.png?v=3"
 ];
 
 self.addEventListener("install", (event) => {

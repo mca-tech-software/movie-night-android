@@ -46,16 +46,20 @@ window.MovieImporter = (function () {
     const filterIdx = lower.findIndex((h) =>
       ["requires filter", "filter", "needs filter", "filter required", "content filter", "filter status"].includes(h)
     );
-    const hasHeader = titleIdx !== -1 || catIdx !== -1 || filterIdx !== -1;
+    const platformIdx = lower.findIndex((h) =>
+      ["platform", "streaming platform", "streaming", "service", "where to watch", "app", "provider"].includes(h)
+    );
+    const hasHeader = titleIdx !== -1 || catIdx !== -1 || filterIdx !== -1 || platformIdx !== -1;
     return {
       hasHeader,
       titleIdx: titleIdx !== -1 ? titleIdx : 0,
       catIdx: catIdx !== -1 ? catIdx : 1,
-      filterIdx: filterIdx !== -1 ? filterIdx : 2
+      filterIdx: filterIdx !== -1 ? filterIdx : 2,
+      platformIdx: platformIdx !== -1 ? platformIdx : 3
     };
   }
 
-  function rowsToCandidates(rows, defaultCategory, defaultFilter, existingTitlesSet) {
+  function rowsToCandidates(rows, defaultCategory, defaultFilter, defaultPlatform, existingTitlesSet) {
     const cleaned = rows
       .map((r) => (Array.isArray(r) ? r : [r]).map((cell) => String(cell == null ? "" : cell).trim()))
       .filter((r) => r.some((cell) => cell.length > 0));
@@ -75,6 +79,8 @@ window.MovieImporter = (function () {
       const rawCat = row[colMap.catIdx] || "";
       const category = rawCat ? rawCat : defaultCategory;
       const requiresFilter = parseFilterValue(row[colMap.filterIdx], defaultFilter);
+      const rawPlatform = (row[colMap.platformIdx] || "").trim();
+      const platform = rawPlatform ? rawPlatform : (defaultPlatform || "");
 
       const norm = title.toLowerCase();
       const isDuplicate = existingTitlesSet.has(norm) || seenInBatch.has(norm);
@@ -84,6 +90,7 @@ window.MovieImporter = (function () {
         title,
         category,
         requiresFilter,
+        platform,
         isDuplicate
       });
     }
@@ -91,7 +98,7 @@ window.MovieImporter = (function () {
     return results;
   }
 
-  function parseTextOrCsv(text, defaultCategory, defaultFilter, existingTitlesSet) {
+  function parseTextOrCsv(text, defaultCategory, defaultFilter, defaultPlatform, existingTitlesSet) {
     const lines = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n").filter((l) => l.trim().length > 0);
     const rows = lines.map((line) => {
       if (line.includes("\t")) {
@@ -102,10 +109,10 @@ window.MovieImporter = (function () {
       }
       return [line.trim()];
     });
-    return rowsToCandidates(rows, defaultCategory, defaultFilter, existingTitlesSet);
+    return rowsToCandidates(rows, defaultCategory, defaultFilter, defaultPlatform, existingTitlesSet);
   }
 
-  async function parseFile(file, defaultCategory, defaultFilter, existingTitlesSet) {
+  async function parseFile(file, defaultCategory, defaultFilter, defaultPlatform, existingTitlesSet) {
     const name = (file.name || "").toLowerCase();
     if (name.endsWith(".xlsx") || name.endsWith(".xls")) {
       if (typeof XLSX === "undefined") {
@@ -115,21 +122,21 @@ window.MovieImporter = (function () {
       const workbook = XLSX.read(buffer, { type: "array" });
       const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
       const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: "" });
-      return rowsToCandidates(rows, defaultCategory, defaultFilter, existingTitlesSet);
+      return rowsToCandidates(rows, defaultCategory, defaultFilter, defaultPlatform, existingTitlesSet);
     }
 
     const text = await file.text();
-    return parseTextOrCsv(text, defaultCategory, defaultFilter, existingTitlesSet);
+    return parseTextOrCsv(text, defaultCategory, defaultFilter, defaultPlatform, existingTitlesSet);
   }
 
   function downloadSampleCsv() {
     const csv = [
-      "Title,Category,Requires Filter",
-      "The Sound of Music,Classic,No",
-      "The Bourne Identity,Action,Yes",
-      "Father of the Bride,Comedy,No",
-      "Apollo 13,Drama,Yes",
-      "White Christmas,Christmas Movies,No"
+      "Title,Category,Requires Filter,Platform",
+      "The Sound of Music,Classic,No,Prime Video",
+      "The Bourne Identity,Action,Yes,Fandango",
+      "Father of the Bride,Comedy,No,Apple TV",
+      "Apollo 13,Drama,Yes,Paramount+",
+      "White Christmas,Christmas Movies,No,Hallmark+"
     ].join("\n");
     triggerDownload(csv, "movie-night-sample.csv", "text/csv;charset=utf-8");
   }

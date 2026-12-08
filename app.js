@@ -6,6 +6,7 @@
 
   let activeTab = "pick";
   let pickCategory = "ALL";
+  let pickPlatform = "ALL";
   let pickFilterMode = "all";
   let currentPickId = null;
   let isRolling = false;
@@ -18,9 +19,11 @@
     tabPanels: document.querySelectorAll(".tab-panel"),
     badgeUnwatched: document.getElementById("badge-unwatched"),
     badgeWatched: document.getElementById("badge-watched"),
+    badgeShows: document.getElementById("badge-shows"),
     btnInstallPwa: document.getElementById("btn-install-pwa"),
 
     pickCatPills: document.getElementById("pick-category-pills"),
+    pickPlatformFilter: document.getElementById("pick-platform-filter"),
     pickFilterPills: document.getElementById("pick-filter-pills"),
     poolCountText: document.getElementById("pool-count-text"),
     reelIdle: document.getElementById("reel-idle"),
@@ -30,6 +33,7 @@
     reelResult: document.getElementById("reel-result"),
     resultTitle: document.getElementById("result-title"),
     resultCategory: document.getElementById("result-category"),
+    resultPlatform: document.getElementById("result-platform"),
     resultFilterToggle: document.getElementById("result-filter-toggle"),
     reelEmpty: document.getElementById("reel-empty"),
     btnRoll: document.getElementById("btn-roll"),
@@ -43,6 +47,7 @@
     btnOpenCategories: document.getElementById("btn-open-categories"),
     librarySearch: document.getElementById("library-search"),
     libraryCatFilter: document.getElementById("library-cat-filter"),
+    libraryPlatformFilter: document.getElementById("library-platform-filter"),
     libraryReqFilter: document.getElementById("library-req-filter"),
     libraryList: document.getElementById("library-list"),
     libraryEmpty: document.getElementById("library-empty"),
@@ -52,8 +57,26 @@
     btnOpenReset: document.getElementById("btn-open-reset"),
     watchedSearch: document.getElementById("watched-search"),
     watchedCatFilter: document.getElementById("watched-cat-filter"),
+    watchedPlatformFilter: document.getElementById("watched-platform-filter"),
     watchedList: document.getElementById("watched-list"),
     watchedEmpty: document.getElementById("watched-empty"),
+
+    formQuickAddShow: document.getElementById("form-quick-add-show"),
+    quickShowName: document.getElementById("quick-show-name"),
+    quickShowPlatform: document.getElementById("quick-show-platform"),
+    showsPlatformFilter: document.getElementById("shows-platform-filter"),
+    showsSearch: document.getElementById("shows-search"),
+    showsList: document.getElementById("shows-list"),
+    showsEmpty: document.getElementById("shows-empty"),
+
+    modalShow: document.getElementById("modal-show"),
+    formEditShow: document.getElementById("form-edit-show"),
+    showIdInput: document.getElementById("show-id-input"),
+    showTitleInput: document.getElementById("show-title-input"),
+    showPlatformInput: document.getElementById("show-platform-input"),
+    showSeasonInput: document.getElementById("show-season-input"),
+    showEpisodeInput: document.getElementById("show-episode-input"),
+    btnDeleteShow: document.getElementById("btn-delete-show"),
 
     modalMovie: document.getElementById("modal-movie"),
     modalMovieTitle: document.getElementById("modal-movie-title"),
@@ -61,6 +84,7 @@
     movieIdInput: document.getElementById("movie-id-input"),
     movieTitleInput: document.getElementById("movie-title-input"),
     movieCategoryInput: document.getElementById("movie-category-input"),
+    moviePlatformInput: document.getElementById("movie-platform-input"),
     movieFilterSegment: document.getElementById("movie-filter-segment"),
 
     modalImport: document.getElementById("modal-import"),
@@ -68,6 +92,7 @@
     importPanelFile: document.getElementById("import-panel-file"),
     importPanelPaste: document.getElementById("import-panel-paste"),
     importDefaultCat: document.getElementById("import-default-category"),
+    importDefaultPlatform: document.getElementById("import-default-platform"),
     importDefaultFilter: document.getElementById("import-default-filter"),
     importDropzone: document.getElementById("import-dropzone"),
     btnChooseImportFile: document.getElementById("btn-choose-import-file"),
@@ -86,6 +111,12 @@
     formAddCategory: document.getElementById("form-add-category"),
     newCategoryInput: document.getElementById("new-category-input"),
     categoriesManageList: document.getElementById("categories-manage-list"),
+    manageTabs: document.querySelectorAll("[data-manage-mode]"),
+    managePanelCategories: document.getElementById("manage-panel-categories"),
+    managePanelPlatforms: document.getElementById("manage-panel-platforms"),
+    formAddPlatform: document.getElementById("form-add-platform"),
+    newPlatformInput: document.getElementById("new-platform-input"),
+    platformsManageList: document.getElementById("platforms-manage-list"),
 
     modalReset: document.getElementById("modal-reset"),
     resetScopeSelect: document.getElementById("reset-scope-select"),
@@ -155,6 +186,7 @@
     return state.movies.filter((m) => {
       if (m.watched) return false;
       if (pickCategory !== "ALL" && m.category !== pickCategory) return false;
+      if (pickPlatform !== "ALL" && (m.platform || "") !== pickPlatform) return false;
       if (pickFilterMode === "requires-filter" && !m.requiresFilter) return false;
       if (pickFilterMode === "no-filter" && m.requiresFilter) return false;
       return true;
@@ -164,13 +196,16 @@
   function renderAll() {
     const unwatchedCount = state.movies.filter((m) => !m.watched).length;
     const watchedCount = state.movies.filter((m) => m.watched).length;
+    const showsCount = (state.shows || []).length;
     el.badgeUnwatched.textContent = unwatchedCount;
     el.badgeWatched.textContent = watchedCount;
+    el.badgeShows.textContent = showsCount;
 
     renderCategorySelects();
     renderPickSection();
     renderLibrarySection();
     renderWatchedSection();
+    renderShowsSection();
   }
 
   function renderCategorySelects() {
@@ -187,6 +222,29 @@
       const prev = sel.value;
       sel.innerHTML = state.categories.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
       if (state.categories.includes(prev)) sel.value = prev;
+    });
+
+    const platforms = state.platforms || MovieStorage.DEFAULT_PLATFORMS;
+    const platFilterSelects = [el.pickPlatformFilter, el.libraryPlatformFilter, el.watchedPlatformFilter, el.showsPlatformFilter];
+    platFilterSelects.forEach((sel) => {
+      const prev = sel === el.pickPlatformFilter ? pickPlatform : (sel.value || "ALL");
+      sel.innerHTML = `<option value="ALL">All Platforms</option>` +
+        platforms.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("");
+      sel.value = (prev === "ALL" || platforms.includes(prev)) ? prev : "ALL";
+      if (sel === el.pickPlatformFilter) pickPlatform = sel.value;
+    });
+
+    const platSingleSelects = [
+      { sel: el.moviePlatformInput, emptyLabel: "Platform: Not Set" },
+      { sel: el.showPlatformInput, emptyLabel: "Platform: Not Set" },
+      { sel: el.quickShowPlatform, emptyLabel: "Streaming Platform (optional)" },
+      { sel: el.importDefaultPlatform, emptyLabel: "None / Not Set" }
+    ];
+    platSingleSelects.forEach(({ sel, emptyLabel }) => {
+      const prev = sel.value || "";
+      sel.innerHTML = `<option value="">${emptyLabel}</option>` +
+        platforms.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("");
+      sel.value = platforms.includes(prev) ? prev : "";
     });
   }
 
@@ -237,6 +295,13 @@
   function populateResultCard(movie) {
     el.resultTitle.textContent = movie.title;
     el.resultCategory.textContent = movie.category;
+    if (movie.platform) {
+      el.resultPlatform.textContent = `📡 ${movie.platform}`;
+      el.resultPlatform.classList.remove("hidden");
+    } else {
+      el.resultPlatform.textContent = "";
+      el.resultPlatform.classList.add("hidden");
+    }
     if (movie.requiresFilter) {
       el.resultFilterToggle.className = "badge badge-filter-req badge-clickable";
       el.resultFilterToggle.textContent = "🛡️ Requires Filter";
@@ -270,7 +335,8 @@
     function nextTick() {
       const sample = pool[Math.floor(Math.random() * pool.length)];
       el.reelFlashTitle.textContent = sample.title;
-      el.reelFlashMeta.textContent = `${sample.category} • ${sample.requiresFilter ? "🛡️ Requires Filter" : "✓ No Filter Needed"}`;
+      const platPart = sample.platform ? ` • 📡 ${sample.platform}` : "";
+      el.reelFlashMeta.textContent = `${sample.category}${platPart} • ${sample.requiresFilter ? "🛡️ Requires Filter" : "✓ No Filter Needed"}`;
       step++;
 
       if (step < totalSteps) {
@@ -295,10 +361,12 @@
     const search = el.librarySearch.value.trim().toLowerCase();
     const cat = el.libraryCatFilter.value || "ALL";
     const req = el.libraryReqFilter.value || "all";
+    const plat = el.libraryPlatformFilter.value || "ALL";
 
     const list = state.movies
       .filter((m) => !m.watched)
       .filter((m) => (cat === "ALL" ? true : m.category === cat))
+      .filter((m) => (plat === "ALL" ? true : (m.platform || "") === plat))
       .filter((m) => (req === "all" ? true : req === "requires-filter" ? m.requiresFilter : !m.requiresFilter))
       .filter((m) => (!search ? true : m.title.toLowerCase().includes(search)))
       .sort((a, b) => a.title.localeCompare(b.title));
@@ -318,14 +386,73 @@
 
     const search = el.watchedSearch.value.trim().toLowerCase();
     const cat = el.watchedCatFilter.value || "ALL";
+    const plat = el.watchedPlatformFilter.value || "ALL";
 
     const list = watchedAll
       .filter((m) => (cat === "ALL" ? true : m.category === cat))
+      .filter((m) => (plat === "ALL" ? true : (m.platform || "") === plat))
       .filter((m) => (!search ? true : m.title.toLowerCase().includes(search)))
       .sort((a, b) => (b.watchedAt || "").localeCompare(a.watchedAt || ""));
 
     el.watchedEmpty.classList.toggle("hidden", list.length > 0);
     el.watchedList.innerHTML = list.map((m) => renderMovieCard(m, true)).join("");
+  }
+
+
+  /* ================= SHOWS ================= */
+  function renderShowsSection() {
+    const shows = Array.isArray(state.shows) ? state.shows : [];
+    const search = el.showsSearch.value.trim().toLowerCase();
+    const plat = el.showsPlatformFilter.value || "ALL";
+
+    const list = shows
+      .filter((s) => (plat === "ALL" ? true : (s.platform || "") === plat))
+      .filter((s) => (!search ? true : s.title.toLowerCase().includes(search)))
+      .sort((a, b) => a.title.localeCompare(b.title));
+
+    el.showsEmpty.classList.toggle("hidden", list.length > 0);
+    el.showsList.innerHTML = list
+      .map((show) => `
+        <article class="show-row">
+          <div class="show-info show-info-stack">
+            <div class="show-title-line">
+              <h3 class="show-title">${escapeHtml(show.title)}</h3>
+              <button class="show-edit-btn" data-show-action="edit" data-id="${show.id}" type="button" aria-label="Edit ${escapeHtml(show.title)}" title="Edit or delete show">✏️</button>
+            </div>
+            ${show.platform ? `<div class="show-platform-wrap"><span class="badge badge-platform">📡 ${escapeHtml(show.platform)}</span></div>` : ""}
+          </div>
+          <div class="show-counters">
+            <div class="stepper-group">
+              <span class="stepper-label">Season</span>
+              <div class="stepper">
+                <button class="stepper-btn" data-show-action="season-dec" data-id="${show.id}" type="button" ${show.season <= 1 ? "disabled" : ""} aria-label="Previous season">−</button>
+                <span class="stepper-val">${show.season}</span>
+                <button class="stepper-btn stepper-btn-plus" data-show-action="season-inc" data-id="${show.id}" type="button" aria-label="Next season">+</button>
+              </div>
+            </div>
+            <div class="stepper-group">
+              <span class="stepper-label">Episode</span>
+              <div class="stepper">
+                <button class="stepper-btn" data-show-action="ep-dec" data-id="${show.id}" type="button" ${show.episode <= 1 ? "disabled" : ""} aria-label="Previous episode">−</button>
+                <span class="stepper-val">${show.episode}</span>
+                <button class="stepper-btn stepper-btn-plus" data-show-action="ep-inc" data-id="${show.id}" type="button" aria-label="Next episode">+</button>
+              </div>
+            </div>
+          </div>
+        </article>
+      `)
+      .join("");
+  }
+
+  function openEditShowModal(id) {
+    const show = (state.shows || []).find((s) => s.id === id);
+    if (!show) return;
+    el.showIdInput.value = show.id;
+    el.showTitleInput.value = show.title;
+    el.showPlatformInput.value = show.platform || "";
+    el.showSeasonInput.value = show.season;
+    el.showEpisodeInput.value = show.episode;
+    openModal(el.modalShow);
   }
 
   function renderMovieCard(movie, isWatchedView) {
@@ -350,6 +477,7 @@
           <h3 class="movie-card-title">${escapeHtml(movie.title)}</h3>
           <div class="movie-card-badges">
             <span class="badge badge-category">${escapeHtml(movie.category)}</span>
+            ${movie.platform ? `<span class="badge badge-platform">📡 ${escapeHtml(movie.platform)}</span>` : ""}
             ${filterBadge}
           </div>
         </div>
@@ -378,6 +506,7 @@
     el.movieIdInput.value = "";
     el.movieTitleInput.value = "";
     el.movieCategoryInput.value = state.categories[0] || "Classic";
+    el.moviePlatformInput.value = "";
     setModalFilterSegment(false);
     openModal(el.modalMovie);
     setTimeout(() => el.movieTitleInput.focus(), 50);
@@ -390,6 +519,7 @@
     el.movieIdInput.value = movie.id;
     el.movieTitleInput.value = movie.title;
     el.movieCategoryInput.value = movie.category;
+    el.moviePlatformInput.value = movie.platform || "";
     setModalFilterSegment(movie.requiresFilter);
     openModal(el.modalMovie);
   }
@@ -406,6 +536,27 @@
               <span class="muted"> (${count})</span>
             </div>
             ${canDelete ? `<button class="btn btn-ghost btn-sm" data-del-cat="${escapeHtml(cat)}" type="button">Remove</button>` : ""}
+          </li>
+        `;
+      })
+      .join("");
+  }
+
+
+  function renderPlatformsModalList() {
+    const platforms = state.platforms || MovieStorage.DEFAULT_PLATFORMS;
+    el.platformsManageList.innerHTML = platforms
+      .map((plat) => {
+        const mCount = state.movies.filter((m) => (m.platform || "") === plat).length;
+        const sCount = (state.shows || []).filter((s) => (s.platform || "") === plat).length;
+        const total = mCount + sCount;
+        return `
+          <li class="category-item">
+            <div>
+              <strong>${escapeHtml(plat)}</strong>
+              <span class="muted"> (${total})</span>
+            </div>
+            <button class="btn btn-ghost btn-sm" data-del-plat="${escapeHtml(plat)}" type="button">Remove</button>
           </li>
         `;
       })
@@ -456,6 +607,7 @@
           <tr>
             <td>${escapeHtml(item.title)}</td>
             <td>${escapeHtml(item.category)}</td>
+            <td>${item.platform ? escapeHtml(item.platform) : '<span class="muted">—</span>'}</td>
             <td>${filterText}</td>
             <td>${statusText}</td>
           </tr>
@@ -495,6 +647,12 @@
     if (!btn) return;
     pickFilterMode = btn.dataset.filterMode;
     el.pickFilterPills.querySelectorAll(".pill").forEach((p) => p.classList.toggle("active", p === btn));
+    currentPickId = null;
+    renderPickSection();
+  });
+
+  el.pickPlatformFilter.addEventListener("change", () => {
+    pickPlatform = el.pickPlatformFilter.value || "ALL";
     currentPickId = null;
     renderPickSection();
   });
@@ -539,15 +697,16 @@
 
   el.btnOpenCategories.addEventListener("click", () => {
     renderCategoriesModalList();
+    renderPlatformsModalList();
     openModal(el.modalCategories);
   });
 
-  [el.librarySearch, el.libraryCatFilter, el.libraryReqFilter].forEach((ctrl) => {
+  [el.librarySearch, el.libraryCatFilter, el.libraryPlatformFilter, el.libraryReqFilter].forEach((ctrl) => {
     ctrl.addEventListener("input", renderLibrarySection);
     ctrl.addEventListener("change", renderLibrarySection);
   });
 
-  [el.watchedSearch, el.watchedCatFilter].forEach((ctrl) => {
+  [el.watchedSearch, el.watchedCatFilter, el.watchedPlatformFilter].forEach((ctrl) => {
     ctrl.addEventListener("input", renderWatchedSection);
     ctrl.addEventListener("change", renderWatchedSection);
   });
@@ -600,6 +759,7 @@
     e.preventDefault();
     const title = el.movieTitleInput.value.trim();
     const category = el.movieCategoryInput.value;
+    const platform = el.moviePlatformInput.value || "";
     if (!title) return;
 
     const editId = el.movieIdInput.value;
@@ -608,6 +768,7 @@
       if (movie) {
         movie.title = title;
         movie.category = category;
+        movie.platform = platform;
         movie.requiresFilter = modalFilterValue;
         movie.isSample = false;
       }
@@ -617,6 +778,7 @@
         id: MovieStorage.createId(),
         title,
         category,
+        platform,
         requiresFilter: modalFilterValue,
         watched: false,
         watchedAt: null,
@@ -662,7 +824,8 @@
     try {
       const defCat = el.importDefaultCat.value || state.categories[0] || "Classic";
       const defFilter = el.importDefaultFilter.value === "true";
-      const candidates = await MovieImporter.parseFile(file, defCat, defFilter, getExistingTitleSet());
+      const defPlatform = el.importDefaultPlatform.value || "";
+      const candidates = await MovieImporter.parseFile(file, defCat, defFilter, defPlatform, getExistingTitleSet());
       showImportPreview(candidates);
     } catch (err) {
       alert(err.message || "Could not read that file.");
@@ -677,7 +840,8 @@
     }
     const defCat = el.importDefaultCat.value || state.categories[0] || "Classic";
     const defFilter = el.importDefaultFilter.value === "true";
-    const candidates = MovieImporter.parseTextOrCsv(text, defCat, defFilter, getExistingTitleSet());
+    const defPlatform = el.importDefaultPlatform.value || "";
+    const candidates = MovieImporter.parseTextOrCsv(text, defCat, defFilter, defPlatform, getExistingTitleSet());
     showImportPreview(candidates);
   });
 
@@ -688,14 +852,19 @@
     const toAdd = pendingImportItems.filter((c) => !c.isDuplicate);
     if (!toAdd.length) return;
 
+    if (!Array.isArray(state.platforms)) state.platforms = [...MovieStorage.DEFAULT_PLATFORMS];
     toAdd.forEach((item) => {
       if (!state.categories.includes(item.category)) {
         state.categories.push(item.category);
+      }
+      if (item.platform && !state.platforms.includes(item.platform)) {
+        state.platforms.push(item.platform);
       }
       state.movies.push({
         id: MovieStorage.createId(),
         title: item.title,
         category: item.category,
+        platform: item.platform || "",
         requiresFilter: item.requiresFilter,
         watched: false,
         watchedAt: null,
@@ -780,7 +949,8 @@
     try {
       const text = await file.text();
       const restored = MovieStorage.parseJsonBackup(text);
-      if (confirm(`Restore ${restored.movies.length} movies from backup? This replaces your current list.`)) {
+      const showNote = restored.shows && restored.shows.length ? ` and ${restored.shows.length} shows` : "";
+      if (confirm(`Restore ${restored.movies.length} movies${showNote} from backup? This replaces your current list.`)) {
         state = restored;
         currentPickId = null;
         closeModal(el.modalBackup);
@@ -806,6 +976,149 @@
     backdrop.addEventListener("click", (e) => {
       if (e.target === backdrop) closeModal(backdrop);
     });
+  });
+
+
+  // Shows Tab events
+  el.formQuickAddShow.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const title = el.quickShowName.value.trim();
+    if (!title) return;
+    if (!Array.isArray(state.shows)) state.shows = [];
+    if (state.shows.some((s) => s.title.toLowerCase() === title.toLowerCase())) {
+      showToast(`"${title}" is already in your shows list.`);
+      return;
+    }
+    const platform = el.quickShowPlatform.value || "";
+    state.shows.push({
+      id: MovieStorage.createId("sh"),
+      title,
+      platform,
+      season: 1,
+      episode: 1,
+      updatedAt: new Date().toISOString()
+    });
+    el.quickShowName.value = "";
+    saveAndRender();
+    showToast(`Added "${title}" (S1 E1).`);
+  });
+
+  el.showsSearch.addEventListener("input", renderShowsSection);
+  el.showsPlatformFilter.addEventListener("change", renderShowsSection);
+
+  el.showsList.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-show-action]");
+    if (!btn) return;
+    const action = btn.dataset.showAction;
+    const id = btn.dataset.id;
+    const show = (state.shows || []).find((s) => s.id === id);
+    if (!show) return;
+
+    if (action === "season-inc") {
+      show.season += 1;
+      show.episode = 1;
+      show.updatedAt = new Date().toISOString();
+      saveAndRender();
+      showToast(`${show.title}: Season ${show.season}, Episode 1`);
+    } else if (action === "season-dec") {
+      if (show.season > 1) {
+        show.season -= 1;
+        show.updatedAt = new Date().toISOString();
+        saveAndRender();
+      }
+    } else if (action === "ep-inc") {
+      show.episode += 1;
+      show.updatedAt = new Date().toISOString();
+      saveAndRender();
+    } else if (action === "ep-dec") {
+      if (show.episode > 1) {
+        show.episode -= 1;
+        show.updatedAt = new Date().toISOString();
+        saveAndRender();
+      }
+    } else if (action === "edit") {
+      openEditShowModal(id);
+    }
+  });
+
+  el.formEditShow.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const id = el.showIdInput.value;
+    const show = (state.shows || []).find((s) => s.id === id);
+    if (!show) return;
+    const title = el.showTitleInput.value.trim();
+    const season = Math.max(1, parseInt(el.showSeasonInput.value, 10) || 1);
+    const episode = Math.max(1, parseInt(el.showEpisodeInput.value, 10) || 1);
+    if (!title) return;
+
+    show.title = title;
+    show.platform = el.showPlatformInput.value || "";
+    show.season = season;
+    show.episode = episode;
+    show.updatedAt = new Date().toISOString();
+    closeModal(el.modalShow);
+    saveAndRender();
+    showToast(`Updated "${title}" (S${season} E${episode}).`);
+  });
+
+  el.btnDeleteShow.addEventListener("click", () => {
+    const id = el.showIdInput.value;
+    const show = (state.shows || []).find((s) => s.id === id);
+    if (!show) return;
+    if (confirm(`Delete "${show.title}" from your shows?`)) {
+      state.shows = state.shows.filter((s) => s.id !== id);
+      closeModal(el.modalShow);
+      saveAndRender();
+      showToast(`Deleted "${show.title}".`);
+    }
+  });
+
+
+  // Manage Categories & Platforms tab toggle
+  el.manageTabs.forEach((tab) => {
+    tab.addEventListener("click", () => {
+      const mode = tab.dataset.manageMode;
+      el.manageTabs.forEach((t) => t.classList.toggle("active", t === tab));
+      el.managePanelCategories.classList.toggle("hidden", mode !== "categories");
+      el.managePanelPlatforms.classList.toggle("hidden", mode !== "platforms");
+    });
+  });
+
+  el.formAddPlatform.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = el.newPlatformInput.value.trim();
+    if (!name) return;
+    if (!Array.isArray(state.platforms)) state.platforms = [...MovieStorage.DEFAULT_PLATFORMS];
+    if (state.platforms.some((p) => p.toLowerCase() === name.toLowerCase())) {
+      showToast("That platform already exists.");
+      return;
+    }
+    state.platforms.push(name);
+    el.newPlatformInput.value = "";
+    saveAndRender();
+    renderPlatformsModalList();
+    showToast(`Added platform "${name}".`);
+  });
+
+  el.platformsManageList.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-del-plat]");
+    if (!btn) return;
+    const plat = btn.dataset.delPlat;
+    const mCount = state.movies.filter((m) => (m.platform || "") === plat).length;
+    const sCount = (state.shows || []).filter((s) => (s.platform || "") === plat).length;
+    const total = mCount + sCount;
+    const msg = total > 0
+      ? `Remove "${plat}"? Its ${total} item(s) will have their platform cleared.`
+      : `Remove platform "${plat}"?`;
+    if (!confirm(msg)) return;
+
+    state.movies.forEach((m) => { if (m.platform === plat) m.platform = ""; });
+    (state.shows || []).forEach((s) => { if (s.platform === plat) s.platform = ""; });
+    state.platforms = state.platforms.filter((p) => p !== plat);
+    if (pickPlatform === plat) pickPlatform = "ALL";
+    saveAndRender();
+    renderPlatformsModalList();
+    showToast(`Removed "${plat}".`);
   });
 
   renderAll();

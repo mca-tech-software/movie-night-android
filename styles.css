@@ -109,12 +109,12 @@ html, body {
   right: 0;
   bottom: 0;
   height: calc(var(--nav-height) + env(safe-area-inset-bottom));
-  padding: 6px 10px max(8px, env(safe-area-inset-bottom));
+  padding: 6px 6px max(8px, env(safe-area-inset-bottom));
   background: rgba(20, 22, 34, 0.96);
   backdrop-filter: blur(12px);
   border-top: 1px solid var(--border);
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 6px;
   z-index: 900;
 }
@@ -141,7 +141,7 @@ html, body {
 }
 
 .tab-label {
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -296,7 +296,7 @@ html, body {
 }
 
 .result-eyebrow {
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   letter-spacing: 0.15em;
   color: var(--gold);
   font-weight: 800;
@@ -846,7 +846,7 @@ html, body {
 .app-footer {
   text-align: center;
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   opacity: 0.65;
   margin-top: 18px;
 }
@@ -879,4 +879,209 @@ html, body {
   .movie-grid {
     grid-template-columns: repeat(2, 1fr);
   }
+}
+
+/* ================= SHOWS TAB ================= */
+.shows-add-form {
+  display: flex;
+  gap: 8px;
+}
+
+.shows-add-form .input {
+  flex: 1 1 auto;
+}
+
+.shows-add-form .btn {
+  flex-shrink: 0;
+  padding: 10px 16px;
+}
+
+.shows-hint {
+  margin: 10px 0 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.shows-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.show-row {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 12px 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.show-info {
+  flex: 1 1 140px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.show-title {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: #ffffff;
+  word-break: break-word;
+  line-height: 1.25;
+}
+
+.show-edit-btn {
+  appearance: none;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  border-radius: 8px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  font-size: 0.85rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.show-edit-btn:active {
+  transform: scale(0.94);
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.show-counters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.stepper-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.stepper-label {
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.stepper-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  width: 34px;
+  height: 38px;
+  font-size: 1.15rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  transition: background 0.12s ease;
+}
+
+.stepper-btn:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.stepper-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.stepper-btn-plus {
+  background: var(--gold-soft);
+  color: var(--gold);
+}
+
+.stepper-btn-plus:active {
+  background: rgba(245, 197, 66, 0.3);
+}
+
+.stepper-val {
+  min-width: 30px;
+  text-align: center;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #ffffff;
+  padding: 0 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.show-edit-numbers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.show-modal-footer {
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* ================= STREAMING PLATFORM STYLES ================= */
+.badge-platform {
+  background: rgba(96, 165, 250, 0.16);
+  color: #93c5fd;
+  border-color: rgba(96, 165, 250, 0.42);
+}
+
+.shows-add-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.show-info-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.show-title-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.show-platform-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.manage-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 14px;
 }
