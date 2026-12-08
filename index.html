@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Movie Night (Android)</title>
+
+  <!-- Android Chrome PWA Support -->
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#11121a" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=1" />
+  <link rel="manifest" href="manifest.json?v=1" />
+
+  <link rel="stylesheet" href="styles.css?v=1" />
+  <!-- SheetJS for .xlsx / .xls spreadsheet imports -->
+  <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Compact Phone Header -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <img src="icon-192.png?v=1" alt="" />
+        </div>
+        <div class="brand-text">
+          <h1>Movie Night</h1>
+          <p class="subtitle">Tonight's feature picker</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="btn-install-pwa" class="btn btn-primary btn-sm hidden" type="button">📲 Install</button>
+        <button id="btn-backup-open" class="btn btn-ghost btn-sm" type="button" title="Backup &amp; Restore">
+          💾 Backup
+        </button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- TAB 1: TONIGHT'S PICK -->
+      <section id="tab-pick" class="tab-panel active" role="tabpanel">
+        <div class="card pick-controls-card">
+          <div class="control-group">
+            <span class="control-label">Category</span>
+            <div id="pick-category-pills" class="pill-row"></div>
+          </div>
+
+          <div class="control-group">
+            <span class="control-label">Filter Preference</span>
+            <div id="pick-filter-pills" class="pill-row">
+              <button class="pill active" data-filter-mode="all" type="button">All Movies</button>
+              <button class="pill" data-filter-mode="no-filter" type="button">✓ No Filter</button>
+              <button class="pill" data-filter-mode="requires-filter" type="button">🛡️ Requires Filter</button>
+            </div>
+          </div>
+
+          <div class="pool-status">
+            <span id="pool-count-text">Loading movies…</span>
+          </div>
+        </div>
+
+        <!-- Reel Stage -->
+        <div class="card stage-card">
+          <div id="reel-window" class="reel-window">
+            <div id="reel-idle" class="reel-state">
+              <div class="reel-icon">🍿</div>
+              <h2>Ready for Movie Night?</h2>
+              <p>Pick a category above (or All Categories) and roll the reel.</p>
+            </div>
+
+            <div id="reel-spinning" class="reel-state hidden">
+              <div class="reel-spinner-label">Rolling from your library…</div>
+              <div id="reel-flash-title" class="reel-flash-title">…</div>
+              <div id="reel-flash-meta" class="reel-flash-meta"></div>
+            </div>
+
+            <div id="reel-result" class="reel-state hidden">
+              <div class="result-eyebrow">★ TONIGHT'S FEATURE ★</div>
+              <h2 id="result-title" class="result-title"></h2>
+              <div class="result-badges">
+                <span id="result-category" class="badge badge-category"></span>
+                <button id="result-filter-toggle" class="badge badge-clickable" type="button" title="Tap to toggle filter requirement"></button>
+              </div>
+              <div class="result-actions">
+                <button id="btn-mark-watched" class="btn btn-success btn-full" type="button">
+                  ✅ Mark as Watched
+                </button>
+                <button id="btn-roll-again" class="btn btn-secondary btn-full" type="button">
+                  🎲 Roll Again
+                </button>
+              </div>
+            </div>
+
+            <div id="reel-empty" class="reel-state hidden">
+              <div class="reel-icon">🎞️</div>
+              <h2 id="reel-empty-title">No Unwatched Movies Match</h2>
+              <p id="reel-empty-desc">Try switching categories, changing the filter preference, or resetting your Watched List.</p>
+            </div>
+          </div>
+
+          <div class="roll-cta-wrap">
+            <button id="btn-roll" class="btn btn-primary btn-xl btn-full" type="button">
+              🎲 Roll for a Movie!
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: MOVIE LIBRARY -->
+      <section id="tab-library" class="tab-panel" role="tabpanel">
+        <!-- Sample Banner -->
+        <div id="sample-banner" class="sample-banner hidden">
+          <span>✨ Starter sample movies are loaded so you can try the app right away.</span>
+          <button id="btn-clear-samples" class="btn btn-ghost btn-sm" type="button">Clear Samples</button>
+        </div>
+
+        <!-- Library Top Actions -->
+        <div class="card library-toolbar">
+          <div class="toolbar-row">
+            <button id="btn-open-add" class="btn btn-primary" type="button">➕ Add Movie</button>
+            <button id="btn-open-import" class="btn btn-secondary" type="button">📥 Import</button>
+            <button id="btn-open-categories" class="btn btn-ghost" type="button">🏷️ Categories</button>
+          </div>
+
+          <div class="toolbar-filters">
+            <input id="library-search" class="input" type="search" placeholder="Search unwatched titles…" autocomplete="off" />
+            <div class="filter-select-row">
+              <select id="library-cat-filter" class="select" aria-label="Filter library by category"></select>
+              <select id="library-req-filter" class="select" aria-label="Filter library by filter requirement">
+                <option value="all">All Filters</option>
+                <option value="no-filter">✓ No Filter Needed</option>
+                <option value="requires-filter">🛡️ Requires Filter</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Unwatched Movies List -->
+        <div id="library-list" class="movie-grid"></div>
+        <div id="library-empty" class="card empty-state hidden">
+          <p>No unwatched movies match your current search or filter.</p>
+        </div>
+      </section>
+
+      <!-- TAB 3: WATCHED LIST -->
+      <section id="tab-watched" class="tab-panel" role="tabpanel">
+        <div class="card watched-summary-card">
+          <div class="watched-summary-top">
+            <div>
+              <h2>Watch Progress</h2>
+              <p id="watched-progress-text" class="muted">0 of 0 movies watched</p>
+            </div>
+            <button id="btn-open-reset" class="btn btn-danger btn-full" type="button">🔄 Start Over (Reset Watched)</button>
+          </div>
+          <div class="progress-track" aria-hidden="true">
+            <div id="watched-progress-bar" class="progress-fill" style="width: 0%"></div>
+          </div>
+          <div class="toolbar-filters" style="margin-top: 12px;">
+            <input id="watched-search" class="input" type="search" placeholder="Search watched titles…" autocomplete="off" />
+            <select id="watched-cat-filter" class="select" aria-label="Filter watched list by category"></select>
+          </div>
+        </div>
+
+        <div id="watched-list" class="movie-grid"></div>
+        <div id="watched-empty" class="card empty-state hidden">
+          <p>No watched movies yet. Mark a movie as watched after rolling to see it here!</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <span>Movie Night Android • v3</span>
+    </footer>
+  </div>
+
+  <!-- Android Sticky Bottom Navigation Bar (thumb-friendly) -->
+  <nav class="bottom-nav" role="tablist" aria-label="Movie Night Sections">
+    <button class="tab-btn active" data-tab="pick" role="tab" aria-selected="true" type="button">
+      <span class="tab-icon" aria-hidden="true">🎲</span>
+      <span class="tab-label">Pick</span>
+    </button>
+    <button class="tab-btn" data-tab="library" role="tab" aria-selected="false" type="button">
+      <span class="tab-icon" aria-hidden="true">🎞️</span>
+      <span class="tab-label">Library <span id="badge-unwatched" class="tab-badge">0</span></span>
+    </button>
+    <button class="tab-btn" data-tab="watched" role="tab" aria-selected="false" type="button">
+      <span class="tab-icon" aria-hidden="true">✅</span>
+      <span class="tab-label">Watched <span id="badge-watched" class="tab-badge">0</span></span>
+    </button>
+  </nav>
+
+  <!-- MODAL: ADD / EDIT MOVIE -->
+  <div id="modal-movie" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-movie-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-movie-title">Add Movie</h3>
+        <button class="icon-btn modal-close" data-close="modal-movie" type="button" aria-label="Close">✕</button>
+      </div>
+      <form id="form-movie" class="modal-body">
+        <input type="hidden" id="movie-id-input" />
+        <label class="field">
+          <span>Movie Title</span>
+          <input id="movie-title-input" class="input" type="text" required placeholder="e.g., Rear Window" autocomplete="off" />
+        </label>
+        <label class="field">
+          <span>Category</span>
+          <select id="movie-category-input" class="select" required></select>
+        </label>
+        <div class="field">
+          <span>Content Filter Requirement</span>
+          <div class="segmented-control" id="movie-filter-segment">
+            <button type="button" class="seg-btn active" data-value="false">✓ No Filter Needed</button>
+            <button type="button" class="seg-btn" data-value="true">🛡️ Requires Filter</button>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost modal-close" data-close="modal-movie">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Movie</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: MULTI-FORMAT IMPORT -->
+  <div id="modal-import" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-import-title">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3 id="modal-import-title">Import Movies</h3>
+        <button class="icon-btn modal-close" data-close="modal-import" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="import-tabs">
+          <button type="button" class="import-tab active" data-import-mode="file">📁 Upload File</button>
+          <button type="button" class="import-tab" data-import-mode="paste">📋 Paste List</button>
+        </div>
+
+        <div class="import-defaults">
+          <label class="field">
+            <span>Default Category (if missing)</span>
+            <select id="import-default-category" class="select"></select>
+          </label>
+          <label class="field">
+            <span>Default Filter (if missing)</span>
+            <select id="import-default-filter" class="select">
+              <option value="false">✓ No Filter Needed</option>
+              <option value="true">🛡️ Requires Filter</option>
+            </select>
+          </label>
+        </div>
+
+        <!-- File Mode (no restrictive accept attribute so Android Files/Drive never grays out CSV/TXT/XLSX) -->
+        <div id="import-panel-file" class="import-panel">
+          <div class="dropzone" id="import-dropzone">
+            <input id="import-file-input" class="sr-file-input" type="file" />
+            <div class="dropzone-icon">📄</div>
+            <div class="dropzone-title">Choose a .TXT, .CSV, .XLSX, or .XLS file</div>
+            <div class="dropzone-sub">Auto-detects Title, Category, and Filter columns, or plain one-title-per-line lists.</div>
+            <button id="btn-choose-import-file" type="button" class="btn btn-primary btn-sm" style="margin-top: 12px;">
+              📂 Browse Phone Files
+            </button>
+          </div>
+          <div class="template-row">
+            <span class="muted">Examples:</span>
+            <button id="btn-sample-csv" type="button" class="btn btn-ghost btn-sm">⬇ Sample CSV</button>
+            <button id="btn-sample-txt" type="button" class="btn btn-ghost btn-sm">⬇ Sample TXT</button>
+          </div>
+        </div>
+
+        <!-- Paste Mode -->
+        <div id="import-panel-paste" class="import-panel hidden">
+          <label class="field">
+            <span>Paste titles (one per line, or comma/tab separated: Title, Category, Requires Filter)</span>
+            <textarea id="import-paste-input" class="textarea" rows="6" placeholder="Casablanca, Classic, No&#10;White Christmas, Christmas Movies, No&#10;Mission: Impossible - Dead Reckoning, Action, Yes"></textarea>
+          </label>
+          <button id="btn-parse-paste" type="button" class="btn btn-secondary btn-full">Preview Pasted List</button>
+        </div>
+
+        <!-- Preview Area -->
+        <div id="import-preview-section" class="import-preview hidden">
+          <div class="preview-header">
+            <strong id="import-preview-summary">0 movies ready</strong>
+            <span id="import-dup-note" class="muted"></span>
+          </div>
+          <div class="preview-table-wrap">
+            <table class="preview-table">
+              <thead>
+                <tr>
+                  <th>Title</th>
+                  <th>Category</th>
+                  <th>Filter</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="import-preview-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost modal-close" data-close="modal-import">Cancel</button>
+        <button id="btn-confirm-import" type="button" class="btn btn-primary" disabled>Import 0 Movies</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: MANAGE CATEGORIES -->
+  <div id="modal-categories" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-cat-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-cat-title">Manage Categories</h3>
+        <button class="icon-btn modal-close" data-close="modal-categories" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="form-add-category" class="inline-form">
+          <input id="new-category-input" class="input" type="text" placeholder="New category (e.g., Mystery)" autocomplete="off" required />
+          <button type="submit" class="btn btn-primary">Add</button>
+        </form>
+        <ul id="categories-manage-list" class="category-list"></ul>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary modal-close" data-close="modal-categories">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: START OVER / RESET WATCHED -->
+  <div id="modal-reset" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-reset-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-reset-title">Start Over (Reset Watched)</h3>
+        <button class="icon-btn modal-close" data-close="modal-reset" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted" style="margin-bottom: 14px;">
+          Move watched movies back into your unwatched roll. None of your movies will be deleted.
+        </p>
+        <label class="field">
+          <span>Which movies would you like to reset?</span>
+          <select id="reset-scope-select" class="select"></select>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost modal-close" data-close="modal-reset">Cancel</button>
+        <button id="btn-confirm-reset" type="button" class="btn btn-danger">Reset to Unwatched</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: BACKUP & RESTORE -->
+  <div id="modal-backup" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-backup-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-backup-title">Backup &amp; Restore</h3>
+        <button class="icon-btn modal-close" data-close="modal-backup" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted" style="margin-bottom: 16px;">
+          Your library is saved automatically on this phone. Export a JSON backup anytime—backups are 100% compatible with the iPad version too.
+        </p>
+        <div class="backup-actions">
+          <button id="btn-export-json" type="button" class="btn btn-primary btn-full">⬇ Export JSON Backup</button>
+          <button id="btn-choose-backup-file" type="button" class="btn btn-secondary btn-full">⬆ Restore JSON Backup File</button>
+          <input id="input-restore-json" class="sr-file-input" type="file" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost modal-close" data-close="modal-backup">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- App Modules (flat in root folder for reliable GitHub Pages upload) -->
+  <script src="storage.js?v=1"></script>
+  <script src="importer.js?v=1"></script>
+  <script src="app.js?v=1"></script>
+</body>
+</html>
