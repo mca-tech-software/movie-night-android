@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bible-word-v5';
+const CACHE_NAME = 'bible-word-v5-cache';
 const APP_SHELL = [
   './',
   './index.html',
