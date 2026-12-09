@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bible-word-v4';
+const CACHE_NAME = 'bible-word-v5';
 const APP_SHELL = [
   './',
   './index.html',
@@ -41,7 +41,21 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-first with background refresh for local app shell
+  // Network-first for HTML / navigation so GitHub updates load immediately when online
+  if (req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('.html')) {
+    event.respondWith(
+      fetch(req).then((res) => {
+        if (res && res.status === 200) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, clone));
+        }
+        return res;
+      }).catch(() => caches.match(req).then((c) => c || caches.match('./index.html')))
+    );
+    return;
+  }
+
+  // Cache-first with background refresh for icons & manifest
   event.respondWith(
     caches.match(req).then((cached) => {
       const networkFetch = fetch(req).then((res) => {
@@ -50,7 +64,7 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_NAME).then((c) => c.put(req, clone));
         }
         return res;
-      }).catch(() => cached || caches.match('./index.html'));
+      }).catch(() => cached);
       return cached || networkFetch;
     })
   );
