@@ -8,10 +8,10 @@
   <!-- Android Chrome PWA Support -->
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#11121a" />
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=3" />
-  <link rel="manifest" href="manifest.json?v=3" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=6" />
+  <link rel="manifest" href="manifest.json?v=6" />
 
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=6" />
   <!-- SheetJS for .xlsx / .xls spreadsheet imports -->
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -21,7 +21,7 @@
     <header class="app-header">
       <div class="brand">
         <div class="brand-icon" aria-hidden="true">
-          <img src="icon-192.png?v=3" alt="" />
+          <img src="icon-192.png?v=6" alt="" />
         </div>
         <div class="brand-text">
           <h1>Movie Night</h1>
@@ -205,7 +205,7 @@
     </main>
 
     <footer class="app-footer">
-      <span>Movie Night Android • v5</span>
+      <span>Movie Night Android • v6</span>
     </footer>
   </div>
 
@@ -339,7 +339,7 @@
             <input id="import-file-input" class="sr-file-input" type="file" />
             <div class="dropzone-icon">📄</div>
             <div class="dropzone-title">Choose a .TXT, .CSV, .XLSX, or .XLS file</div>
-            <div class="dropzone-sub">Auto-detects Title, Category, Requires Filter, and Platform columns.</div>
+            <div class="dropzone-sub">Auto-detects Title, Category, Requires Filter, and Platform. Rows categorized as "Show" go to the Shows tab; duplicates are skipped.</div>
             <button id="btn-choose-import-file" type="button" class="btn btn-primary btn-sm" style="margin-top: 12px;">
               📂 Browse Phone Files
             </button>
@@ -473,8 +473,8 @@
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <!-- App Modules (flat in root folder for reliable GitHub Pages upload) -->
-  <script src="storage.js?v=3"></script>
-  <script src="importer.js?v=3"></script>
-  <script src="app.js?v=3"></script>
+  <script src="storage.js?v=6"></script>
+  <script src="importer.js?v=6"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

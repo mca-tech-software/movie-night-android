@@ -185,7 +185,14 @@
   function getFilteredRollPool() {
     return state.movies.filter((m) => {
       if (m.watched) return false;
-      if (pickCategory !== "ALL" && m.category !== pickCategory) return false;
+      const catLower = String(m.category || "").trim().toLowerCase();
+      if (catLower === "show" || catLower === "shows") return false;
+      if (pickCategory === "ALL") {
+        // Extra is excluded from the default All Categories random roll
+        if (catLower === "extra") return false;
+      } else if (m.category !== pickCategory) {
+        return false;
+      }
       if (pickPlatform !== "ALL" && (m.platform || "") !== pickPlatform) return false;
       if (pickFilterMode === "requires-filter" && !m.requiresFilter) return false;
       if (pickFilterMode === "no-filter" && m.requiresFilter) return false;
@@ -253,16 +260,25 @@
       pickCategory = "ALL";
     }
 
+    const pickableCategories = state.categories.filter((cat) => !MovieImporter.isShowCategory(cat));
+    if (pickCategory !== "ALL" && !pickableCategories.includes(pickCategory)) {
+      pickCategory = "ALL";
+    }
+
     const pillsHtml = [
       `<button class="pill ${pickCategory === "ALL" ? "active" : ""}" data-cat="ALL" type="button">All Categories</button>`,
-      ...state.categories.map(
+      ...pickableCategories.map(
         (cat) => `<button class="pill ${pickCategory === cat ? "active" : ""}" data-cat="${escapeHtml(cat)}" type="button">${escapeHtml(cat)}</button>`
       )
     ].join("");
     el.pickCatPills.innerHTML = pillsHtml;
 
     const pool = getFilteredRollPool();
-    const label = pool.length === 1 ? "1 unwatched movie ready to roll" : `${pool.length} unwatched movies ready to roll`;
+    const hasUnwatchedExtra = state.movies.some((m) => !m.watched && String(m.category || "").trim().toLowerCase() === "extra");
+    const extraNote = (pickCategory === "ALL" && hasUnwatchedExtra) ? " (excludes Extra)" : "";
+    const label = pool.length === 1
+      ? `1 unwatched movie ready to roll${extraNote}`
+      : `${pool.length} unwatched movies ready to roll${extraNote}`;
     el.poolCountText.textContent = label;
     el.btnRoll.disabled = isRolling || pool.length === 0;
 
@@ -589,20 +605,34 @@
     return new Set(state.movies.map((m) => m.title.trim().toLowerCase()));
   }
 
+  function getExistingShowTitleSet() {
+    return new Set((state.shows || []).map((s) => s.title.trim().toLowerCase()));
+  }
+
   function showImportPreview(candidates) {
     pendingImportItems = candidates;
     const newItems = candidates.filter((c) => !c.isDuplicate);
+    const newMoviesCount = newItems.filter((c) => !c.isShow).length;
+    const newShowsCount = newItems.filter((c) => c.isShow).length;
     const dupCount = candidates.length - newItems.length;
 
     el.importPreviewSection.classList.remove("hidden");
-    el.importPreviewSummary.textContent = `${newItems.length} new movie${newItems.length === 1 ? "" : "s"} ready to import`;
+    const parts = [];
+    if (newMoviesCount > 0) parts.push(`${newMoviesCount} movie${newMoviesCount === 1 ? "" : "s"}`);
+    if (newShowsCount > 0) parts.push(`${newShowsCount} show${newShowsCount === 1 ? "" : "s"}`);
+    el.importPreviewSummary.textContent = parts.length ? `${parts.join(" + ")} ready to import` : "0 new items to import";
     el.importDupNote.textContent = dupCount > 0 ? `${dupCount} duplicate${dupCount === 1 ? "" : "s"} will be skipped` : "";
 
     el.importPreviewBody.innerHTML = candidates
       .slice(0, 150)
       .map((item) => {
-        const filterText = item.requiresFilter ? "🛡️ Filter" : "✓ None";
-        const statusText = item.isDuplicate ? `<span class="muted">Skip</span>` : `<span style="color:#4ade80">New</span>`;
+        const filterText = item.isShow ? '<span class="muted">—</span>' : (item.requiresFilter ? "🛡️ Filter" : "✓ None");
+        let statusText = `<span style="color:#4ade80">New</span>`;
+        if (item.isDuplicate) {
+          statusText = `<span class="muted">Duplicate (skip)</span>`;
+        } else if (item.isShow) {
+          statusText = `<span style="color:#f5c542">→ Shows Tab</span>`;
+        }
         return `
           <tr>
             <td>${escapeHtml(item.title)}</td>
@@ -616,7 +646,9 @@
       .join("");
 
     el.btnConfirmImport.disabled = newItems.length === 0;
-    el.btnConfirmImport.textContent = `Import ${newItems.length} Movie${newItems.length === 1 ? "" : "s"}`;
+    el.btnConfirmImport.textContent = newItems.length === 0
+      ? "Import 0 Items"
+      : `Import ${parts.join(" & ")}`;
   }
 
   // Tabs
@@ -763,6 +795,32 @@
     if (!title) return;
 
     const editId = el.movieIdInput.value;
+
+    // If user assigns category "Show", move/add it into the Shows tab instead of Movies
+    if (MovieImporter.isShowCategory(category)) {
+      if (!Array.isArray(state.shows)) state.shows = [];
+      if (editId) {
+        state.movies = state.movies.filter((m) => m.id !== editId);
+        if (currentPickId === editId) currentPickId = null;
+      }
+      if (!state.shows.some((s) => s.title.toLowerCase() === title.toLowerCase())) {
+        state.shows.push({
+          id: MovieStorage.createId("sh"),
+          title,
+          platform,
+          season: 1,
+          episode: 1,
+          updatedAt: new Date().toISOString()
+        });
+        showToast(`Moved "${title}" to Shows tab (S1 E1).`);
+      } else {
+        showToast(`"${title}" is already in your Shows tab.`);
+      }
+      closeModal(el.modalMovie);
+      saveAndRender();
+      return;
+    }
+
     if (editId) {
       const movie = state.movies.find((m) => m.id === editId);
       if (movie) {
@@ -774,8 +832,12 @@
       }
       showToast(`Updated "${title}".`);
     } else {
+      if (state.movies.some((m) => m.title.trim().toLowerCase() === title.toLowerCase())) {
+        showToast(`"${title}" is already in your library.`);
+        return;
+      }
       state.movies.push({
-        id: MovieStorage.createId(),
+        id: MovieStorage.createId("mv"),
         title,
         category,
         platform,
@@ -825,7 +887,7 @@
       const defCat = el.importDefaultCat.value || state.categories[0] || "Classic";
       const defFilter = el.importDefaultFilter.value === "true";
       const defPlatform = el.importDefaultPlatform.value || "";
-      const candidates = await MovieImporter.parseFile(file, defCat, defFilter, defPlatform, getExistingTitleSet());
+      const candidates = await MovieImporter.parseFile(file, defCat, defFilter, defPlatform, getExistingTitleSet(), getExistingShowTitleSet());
       showImportPreview(candidates);
     } catch (err) {
       alert(err.message || "Could not read that file.");
@@ -841,7 +903,7 @@
     const defCat = el.importDefaultCat.value || state.categories[0] || "Classic";
     const defFilter = el.importDefaultFilter.value === "true";
     const defPlatform = el.importDefaultPlatform.value || "";
-    const candidates = MovieImporter.parseTextOrCsv(text, defCat, defFilter, defPlatform, getExistingTitleSet());
+    const candidates = MovieImporter.parseTextOrCsv(text, defCat, defFilter, defPlatform, getExistingTitleSet(), getExistingShowTitleSet());
     showImportPreview(candidates);
   });
 
@@ -853,28 +915,49 @@
     if (!toAdd.length) return;
 
     if (!Array.isArray(state.platforms)) state.platforms = [...MovieStorage.DEFAULT_PLATFORMS];
+    if (!Array.isArray(state.shows)) state.shows = [];
+
+    let addedMovies = 0;
+    let addedShows = 0;
+
     toAdd.forEach((item) => {
-      if (!state.categories.includes(item.category)) {
-        state.categories.push(item.category);
-      }
       if (item.platform && !state.platforms.includes(item.platform)) {
         state.platforms.push(item.platform);
       }
-      state.movies.push({
-        id: MovieStorage.createId(),
-        title: item.title,
-        category: item.category,
-        platform: item.platform || "",
-        requiresFilter: item.requiresFilter,
-        watched: false,
-        watchedAt: null,
-        isSample: false
-      });
+      if (item.isShow) {
+        state.shows.push({
+          id: MovieStorage.createId("sh"),
+          title: item.title,
+          platform: item.platform || "",
+          season: 1,
+          episode: 1,
+          updatedAt: new Date().toISOString()
+        });
+        addedShows++;
+      } else {
+        if (!state.categories.includes(item.category)) {
+          state.categories.push(item.category);
+        }
+        state.movies.push({
+          id: MovieStorage.createId("mv"),
+          title: item.title,
+          category: item.category,
+          platform: item.platform || "",
+          requiresFilter: item.requiresFilter,
+          watched: false,
+          watchedAt: null,
+          isSample: false
+        });
+        addedMovies++;
+      }
     });
 
     closeModal(el.modalImport);
     saveAndRender();
-    showToast(`Imported ${toAdd.length} movie${toAdd.length === 1 ? "" : "s"}!`);
+    const msgParts = [];
+    if (addedMovies > 0) msgParts.push(`${addedMovies} movie${addedMovies === 1 ? "" : "s"}`);
+    if (addedShows > 0) msgParts.push(`${addedShows} show${addedShows === 1 ? "" : "s"}`);
+    showToast(`Imported ${msgParts.join(" & ")}!`);
   });
 
   // Categories Modal events

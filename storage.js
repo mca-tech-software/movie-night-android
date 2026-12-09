@@ -3,7 +3,8 @@
  */
 window.MovieStorage = (function () {
   const STORAGE_KEY = "movie_night_android_v1";
-  const DEFAULT_CATEGORIES = ["Action", "Christmas Movies", "Classic", "Comedy", "Drama"];
+  const EXTRA_SHOW_MIGRATION_KEY = "movie_night_android_extra_show_cats_v1";
+  const DEFAULT_CATEGORIES = ["Action", "Christmas Movies", "Classic", "Comedy", "Drama", "Extra", "Show"];
   const DEFAULT_PLATFORMS = ["Prime Video", "Fandango", "Hallmark+", "Apple TV", "Paramount+", "YouTube"];
 
   function createId(prefix) {
@@ -90,10 +91,24 @@ window.MovieStorage = (function () {
           movies: getStarterMovies(),
           shows: []
         };
+        try { localStorage.setItem(EXTRA_SHOW_MIGRATION_KEY, "1"); } catch (_) {}
         save(fresh);
         return fresh;
       }
-      return normalizeState(JSON.parse(saved));
+      const state = normalizeState(JSON.parse(saved));
+      // One-time migration to ensure "Extra" and "Show" categories exist for existing users
+      if (!localStorage.getItem(EXTRA_SHOW_MIGRATION_KEY)) {
+        let changed = false;
+        ["Extra", "Show"].forEach((newCat) => {
+          if (!state.categories.some((c) => c.toLowerCase() === newCat.toLowerCase())) {
+            state.categories.push(newCat);
+            changed = true;
+          }
+        });
+        if (changed) save(state);
+        try { localStorage.setItem(EXTRA_SHOW_MIGRATION_KEY, "1"); } catch (_) {}
+      }
+      return state;
     } catch (err) {
       console.error("Failed to load Movie Night Android data:", err);
       return {
@@ -117,7 +132,7 @@ window.MovieStorage = (function () {
     const payload = {
       app: "Movie Night",
       platform: "Android",
-      version: 5,
+      version: 6,
       exportedAt: new Date().toISOString(),
       categories: state.categories,
       platforms: state.platforms || [...DEFAULT_PLATFORMS],
