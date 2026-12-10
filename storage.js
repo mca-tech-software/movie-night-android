@@ -1,9 +1,10 @@
 /**
- * Movie Night Android — Storage & State Layer (Movies + Shows + Platforms)
+ * Movie Night Android — Storage & State Layer (Watch List + Extra Movies + Shows + Platforms)
  */
 window.MovieStorage = (function () {
   const STORAGE_KEY = "movie_night_android_v1";
   const EXTRA_SHOW_MIGRATION_KEY = "movie_night_android_extra_show_cats_v1";
+  const LIST_MIGRATION_KEY = "movie_night_android_lists_v1";
   const DEFAULT_CATEGORIES = ["Action", "Christmas Movies", "Classic", "Comedy", "Drama", "Extra", "Show"];
   const DEFAULT_PLATFORMS = ["Prime Video", "Fandango", "Hallmark+", "Apple TV", "Paramount+", "YouTube"];
 
@@ -11,18 +12,26 @@ window.MovieStorage = (function () {
     return (prefix || "mv") + "_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
   }
 
+  function normalizeMovieList(rawList, category) {
+    const cleaned = String(rawList || "").trim().toLowerCase();
+    if (cleaned === "extra" || cleaned === "extra movies") return "extra";
+    if (cleaned === "watchlist" || cleaned === "watch list") return "watchlist";
+    if (String(category || "").trim().toLowerCase() === "extra") return "extra";
+    return "watchlist";
+  }
+
   function getStarterMovies() {
     return [
-      { id: createId("mv"), title: "Rear Window", category: "Classic", platform: "", requiresFilter: false, watched: false, watchedAt: null, isSample: true },
-      { id: createId("mv"), title: "Casablanca", category: "Classic", platform: "", requiresFilter: false, watched: false, watchedAt: null, isSample: true },
-      { id: createId("mv"), title: "The Princess Bride", category: "Comedy", platform: "", requiresFilter: false, watched: false, watchedAt: null, isSample: true },
-      { id: createId("mv"), title: "Arsenic and Old Lace", category: "Comedy", platform: "", requiresFilter: false, watched: false, watchedAt: null, isSample: true },
-      { id: createId("mv"), title: "Mission: Impossible - Dead Reckoning", category: "Action", platform: "Prime Video", requiresFilter: true, watched: false, watchedAt: null, isSample: true },
-      { id: createId("mv"), title: "Top Gun: Maverick", category: "Action", platform: "Paramount+", requiresFilter: true, watched: false, watchedAt: null, isSample: true },
-      { id: createId("mv"), title: "12 Angry Men", category: "Drama", platform: "", requiresFilter: false, watched: false, watchedAt: null, isSample: true },
-      { id: createId("mv"), title: "Hidden Figures", category: "Drama", platform: "", requiresFilter: false, watched: false, watchedAt: null, isSample: true },
-      { id: createId("mv"), title: "It's a Wonderful Life", category: "Christmas Movies", platform: "Prime Video", requiresFilter: false, watched: false, watchedAt: null, isSample: true },
-      { id: createId("mv"), title: "White Christmas", category: "Christmas Movies", platform: "", requiresFilter: false, watched: false, watchedAt: null, isSample: true }
+      { id: createId("mv"), title: "Rear Window", category: "Classic", platform: "", list: "watchlist", requiresFilter: false, watched: false, watchedAt: null, isSample: true },
+      { id: createId("mv"), title: "Casablanca", category: "Classic", platform: "", list: "watchlist", requiresFilter: false, watched: false, watchedAt: null, isSample: true },
+      { id: createId("mv"), title: "The Princess Bride", category: "Comedy", platform: "", list: "watchlist", requiresFilter: false, watched: false, watchedAt: null, isSample: true },
+      { id: createId("mv"), title: "Arsenic and Old Lace", category: "Comedy", platform: "", list: "watchlist", requiresFilter: false, watched: false, watchedAt: null, isSample: true },
+      { id: createId("mv"), title: "Mission: Impossible - Dead Reckoning", category: "Action", platform: "Prime Video", list: "watchlist", requiresFilter: true, watched: false, watchedAt: null, isSample: true },
+      { id: createId("mv"), title: "Top Gun: Maverick", category: "Action", platform: "Paramount+", list: "watchlist", requiresFilter: true, watched: false, watchedAt: null, isSample: true },
+      { id: createId("mv"), title: "12 Angry Men", category: "Drama", platform: "", list: "watchlist", requiresFilter: false, watched: false, watchedAt: null, isSample: true },
+      { id: createId("mv"), title: "Hidden Figures", category: "Drama", platform: "", list: "watchlist", requiresFilter: false, watched: false, watchedAt: null, isSample: true },
+      { id: createId("mv"), title: "It's a Wonderful Life", category: "Christmas Movies", platform: "Prime Video", list: "watchlist", requiresFilter: false, watched: false, watchedAt: null, isSample: true },
+      { id: createId("mv"), title: "White Christmas", category: "Christmas Movies", platform: "", list: "watchlist", requiresFilter: false, watched: false, watchedAt: null, isSample: true }
     ];
   }
 
@@ -53,6 +62,7 @@ window.MovieStorage = (function () {
               title: String(m.title).trim(),
               category: cat,
               platform,
+              list: normalizeMovieList(m.list, cat),
               requiresFilter: Boolean(m.requiresFilter),
               watched: Boolean(m.watched),
               watchedAt: m.watched ? (m.watchedAt || new Date().toISOString()) : null,
@@ -91,23 +101,35 @@ window.MovieStorage = (function () {
           movies: getStarterMovies(),
           shows: []
         };
-        try { localStorage.setItem(EXTRA_SHOW_MIGRATION_KEY, "1"); } catch (_) {}
+        try {
+          localStorage.setItem(EXTRA_SHOW_MIGRATION_KEY, "1");
+          localStorage.setItem(LIST_MIGRATION_KEY, "1");
+        } catch (_) {}
         save(fresh);
         return fresh;
       }
-      const state = normalizeState(JSON.parse(saved));
-      // One-time migration to ensure "Extra" and "Show" categories exist for existing users
+      const parsed = JSON.parse(saved);
+      const state = normalizeState(parsed);
+      let changed = false;
+
+      // One-time migration to ensure "Extra" and "Show" categories exist for older users
       if (!localStorage.getItem(EXTRA_SHOW_MIGRATION_KEY)) {
-        let changed = false;
         ["Extra", "Show"].forEach((newCat) => {
           if (!state.categories.some((c) => c.toLowerCase() === newCat.toLowerCase())) {
             state.categories.push(newCat);
             changed = true;
           }
         });
-        if (changed) save(state);
         try { localStorage.setItem(EXTRA_SHOW_MIGRATION_KEY, "1"); } catch (_) {}
       }
+
+      // One-time migration to persist list ("watchlist" | "extra") on existing saved movies
+      if (!localStorage.getItem(LIST_MIGRATION_KEY)) {
+        changed = true;
+        try { localStorage.setItem(LIST_MIGRATION_KEY, "1"); } catch (_) {}
+      }
+
+      if (changed) save(state);
       return state;
     } catch (err) {
       console.error("Failed to load Movie Night Android data:", err);
@@ -132,7 +154,7 @@ window.MovieStorage = (function () {
     const payload = {
       app: "Movie Night",
       platform: "Android",
-      version: 8,
+      version: 9,
       exportedAt: new Date().toISOString(),
       categories: state.categories,
       platforms: state.platforms || [...DEFAULT_PLATFORMS],
@@ -162,6 +184,7 @@ window.MovieStorage = (function () {
   return {
     DEFAULT_CATEGORIES,
     DEFAULT_PLATFORMS,
+    normalizeMovieList,
     createId,
     load,
     save,

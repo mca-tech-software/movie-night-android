@@ -5,6 +5,9 @@
   let state = MovieStorage.load();
 
   let activeTab = "pick";
+  let pickList = "watchlist";
+  let libraryListView = "watchlist";
+  let watchedListFilter = "ALL";
   let pickCategory = "ALL";
   let pickPlatform = "ALL";
   let pickFilterMode = "all";
@@ -12,6 +15,7 @@
   let isRolling = false;
   let pendingImportItems = [];
   let modalFilterValue = false;
+  let modalListValue = "watchlist";
   let deferredInstallPrompt = null;
 
   const el = {
@@ -25,6 +29,9 @@
     themeToggleIcon: document.getElementById("theme-toggle-icon"),
     metaThemeColor: document.getElementById("meta-theme-color"),
 
+    pickListSwitcher: document.getElementById("pick-list-switcher"),
+    pickCountWatchlist: document.getElementById("pick-count-watchlist"),
+    pickCountExtra: document.getElementById("pick-count-extra"),
     pickCatPills: document.getElementById("pick-category-pills"),
     pickPlatformFilter: document.getElementById("pick-platform-filter"),
     pickFilterPills: document.getElementById("pick-filter-pills"),
@@ -35,6 +42,7 @@
     reelFlashMeta: document.getElementById("reel-flash-meta"),
     reelResult: document.getElementById("reel-result"),
     resultTitle: document.getElementById("result-title"),
+    resultListBadge: document.getElementById("result-list-badge"),
     resultCategory: document.getElementById("result-category"),
     resultPlatform: document.getElementById("result-platform"),
     resultFilterToggle: document.getElementById("result-filter-toggle"),
@@ -48,6 +56,9 @@
     btnOpenAdd: document.getElementById("btn-open-add"),
     btnOpenImport: document.getElementById("btn-open-import"),
     btnOpenCategories: document.getElementById("btn-open-categories"),
+    libraryListSwitcher: document.getElementById("library-list-switcher"),
+    libCountWatchlist: document.getElementById("lib-count-watchlist"),
+    libCountExtra: document.getElementById("lib-count-extra"),
     librarySearch: document.getElementById("library-search"),
     libraryCatFilter: document.getElementById("library-cat-filter"),
     libraryPlatformFilter: document.getElementById("library-platform-filter"),
@@ -59,6 +70,7 @@
     watchedProgressText: document.getElementById("watched-progress-text"),
     watchedProgressBar: document.getElementById("watched-progress-bar"),
     btnOpenReset: document.getElementById("btn-open-reset"),
+    watchedListSwitcher: document.getElementById("watched-list-switcher"),
     watchedSearch: document.getElementById("watched-search"),
     watchedCatFilter: document.getElementById("watched-cat-filter"),
     watchedPlatformFilter: document.getElementById("watched-platform-filter"),
@@ -87,6 +99,7 @@
     formMovie: document.getElementById("form-movie"),
     movieIdInput: document.getElementById("movie-id-input"),
     movieTitleInput: document.getElementById("movie-title-input"),
+    movieListSegment: document.getElementById("movie-list-segment"),
     movieCategoryInput: document.getElementById("movie-category-input"),
     moviePlatformInput: document.getElementById("movie-platform-input"),
     movieFilterSegment: document.getElementById("movie-filter-segment"),
@@ -95,6 +108,7 @@
     importTabs: document.querySelectorAll(".import-tab"),
     importPanelFile: document.getElementById("import-panel-file"),
     importPanelPaste: document.getElementById("import-panel-paste"),
+    importDefaultList: document.getElementById("import-default-list"),
     importDefaultCat: document.getElementById("import-default-category"),
     importDefaultPlatform: document.getElementById("import-default-platform"),
     importDefaultFilter: document.getElementById("import-default-filter"),
@@ -185,7 +199,7 @@
       el.btnThemeToggle.setAttribute("title", titleText);
     }
     if (el.metaThemeColor) {
-      el.metaThemeColor.setAttribute("content", isLight ? "#ede5cc" : "#11121a");
+      el.metaThemeColor.setAttribute("content", isLight ? "#f3e09b" : "#11121a");
     }
   }
 
@@ -233,17 +247,21 @@
     renderAll();
   }
 
+  function getMovieList(movie) {
+    return MovieStorage.normalizeMovieList(movie && movie.list, movie && movie.category);
+  }
+
+  function formatListLabel(listKey) {
+    return listKey === "extra" ? "Extra Movies" : "Watch List";
+  }
+
   function getFilteredRollPool() {
     return state.movies.filter((m) => {
       if (m.watched) return false;
       const catLower = String(m.category || "").trim().toLowerCase();
       if (catLower === "show" || catLower === "shows") return false;
-      if (pickCategory === "ALL") {
-        // Extra is excluded from the default All Categories random roll
-        if (catLower === "extra") return false;
-      } else if (m.category !== pickCategory) {
-        return false;
-      }
+      if (getMovieList(m) !== pickList) return false;
+      if (pickCategory !== "ALL" && m.category !== pickCategory) return false;
       if (pickPlatform !== "ALL" && (m.platform || "") !== pickPlatform) return false;
       if (pickFilterMode === "requires-filter" && !m.requiresFilter) return false;
       if (pickFilterMode === "no-filter" && m.requiresFilter) return false;
@@ -324,12 +342,21 @@
     ].join("");
     el.pickCatPills.innerHTML = pillsHtml;
 
+    const unwatchedWatchlist = state.movies.filter((m) => !m.watched && !MovieImporter.isShowCategory(m.category) && getMovieList(m) === "watchlist").length;
+    const unwatchedExtra = state.movies.filter((m) => !m.watched && !MovieImporter.isShowCategory(m.category) && getMovieList(m) === "extra").length;
+    if (el.pickCountWatchlist) el.pickCountWatchlist.textContent = unwatchedWatchlist;
+    if (el.pickCountExtra) el.pickCountExtra.textContent = unwatchedExtra;
+    if (el.pickListSwitcher) {
+      el.pickListSwitcher.querySelectorAll("[data-pick-list]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.pickList === pickList);
+      });
+    }
+
     const pool = getFilteredRollPool();
-    const hasUnwatchedExtra = state.movies.some((m) => !m.watched && String(m.category || "").trim().toLowerCase() === "extra");
-    const extraNote = (pickCategory === "ALL" && hasUnwatchedExtra) ? " (excludes Extra)" : "";
+    const listName = formatListLabel(pickList);
     const label = pool.length === 1
-      ? `1 unwatched movie ready to roll${extraNote}`
-      : `${pool.length} unwatched movies ready to roll${extraNote}`;
+      ? `1 unwatched movie ready in ${listName}`
+      : `${pool.length} unwatched movies ready in ${listName}`;
     el.poolCountText.textContent = label;
     el.btnRoll.disabled = isRolling || pool.length === 0;
 
@@ -361,6 +388,10 @@
 
   function populateResultCard(movie) {
     el.resultTitle.textContent = movie.title;
+    if (el.resultListBadge) {
+      const mList = getMovieList(movie);
+      el.resultListBadge.textContent = mList === "extra" ? "🎞️ Extra Movies" : "🍿 Watch List";
+    }
     el.resultCategory.textContent = movie.category;
     if (movie.platform) {
       el.resultPlatform.textContent = `📡 ${movie.platform}`;
@@ -425,12 +456,23 @@
     const hasSamples = state.movies.some((m) => m.isSample);
     el.sampleBanner.classList.toggle("hidden", !hasSamples);
 
+    const unwatchedWatchlist = state.movies.filter((m) => !m.watched && getMovieList(m) === "watchlist").length;
+    const unwatchedExtra = state.movies.filter((m) => !m.watched && getMovieList(m) === "extra").length;
+    if (el.libCountWatchlist) el.libCountWatchlist.textContent = unwatchedWatchlist;
+    if (el.libCountExtra) el.libCountExtra.textContent = unwatchedExtra;
+    if (el.libraryListSwitcher) {
+      el.libraryListSwitcher.querySelectorAll("[data-library-list]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.libraryList === libraryListView);
+      });
+    }
+
     const search = el.librarySearch.value.trim().toLowerCase();
     const cat = el.libraryCatFilter.value || "ALL";
     const req = el.libraryReqFilter.value || "all";
     const plat = el.libraryPlatformFilter.value || "ALL";
 
-    const categoryMovies = state.movies.filter((m) => (cat === "ALL" ? true : m.category === cat));
+    const listMovies = state.movies.filter((m) => getMovieList(m) === libraryListView);
+    const categoryMovies = listMovies.filter((m) => (cat === "ALL" ? true : m.category === cat));
     const totalInCat = categoryMovies.length;
     const watchedInCat = categoryMovies.filter((m) => m.watched).length;
     const unwatchedInCat = totalInCat - watchedInCat;
@@ -444,7 +486,8 @@
       .sort((a, b) => a.title.localeCompare(b.title));
 
     if (el.libraryCategoryStats) {
-      const scopeLabel = cat === "ALL" ? "All Categories" : cat;
+      const listName = formatListLabel(libraryListView);
+      const scopeLabel = cat === "ALL" ? `${listName} • All Categories` : `${listName} • ${cat}`;
       const movieWord = totalInCat === 1 ? "movie" : "movies";
       const extraFilterActive = Boolean(search || plat !== "ALL" || req !== "all");
       const filterNote = extraFilterActive
@@ -471,31 +514,41 @@
   }
 
   function renderWatchedSection() {
+    if (el.watchedListSwitcher) {
+      el.watchedListSwitcher.querySelectorAll("[data-watched-list]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.watchedList === watchedListFilter);
+      });
+    }
+
     const search = el.watchedSearch.value.trim().toLowerCase();
     const cat = el.watchedCatFilter.value || "ALL";
     const plat = el.watchedPlatformFilter.value || "ALL";
 
-    const watchedAll = state.movies.filter((m) => m.watched);
-    const scopedMovies = cat === "ALL"
+    const listScopedAll = watchedListFilter === "ALL"
       ? state.movies
-      : state.movies.filter((m) => m.category === cat);
+      : state.movies.filter((m) => getMovieList(m) === watchedListFilter);
+    const watchedInList = listScopedAll.filter((m) => m.watched);
+    const scopedMovies = cat === "ALL"
+      ? listScopedAll
+      : listScopedAll.filter((m) => m.category === cat);
     const scopedWatched = scopedMovies.filter((m) => m.watched);
     const total = scopedMovies.length;
     const pct = total ? Math.round((scopedWatched.length / total) * 100) : 0;
 
+    const listPrefix = watchedListFilter === "ALL" ? "" : `${formatListLabel(watchedListFilter)} • `;
     if (cat === "ALL") {
-      el.watchedProgressText.textContent = `${scopedWatched.length} of ${total} movies watched (${pct}%)`;
+      el.watchedProgressText.textContent = `${listPrefix}${scopedWatched.length} of ${total} movies watched (${pct}%)`;
       el.btnOpenReset.textContent = "🔄 Reset Watched…";
     } else {
-      el.watchedProgressText.textContent = `${scopedWatched.length} of ${total} ${cat} watched (${pct}%)`;
+      el.watchedProgressText.textContent = `${listPrefix}${scopedWatched.length} of ${total} ${cat} watched (${pct}%)`;
       el.btnOpenReset.textContent = scopedWatched.length > 0
         ? `🔄 Reset ${cat} (${scopedWatched.length})…`
         : "🔄 Reset Watched…";
     }
     el.watchedProgressBar.style.width = `${pct}%`;
-    el.btnOpenReset.disabled = watchedAll.length === 0;
+    el.btnOpenReset.disabled = state.movies.filter((m) => m.watched).length === 0;
 
-    const list = watchedAll
+    const list = watchedInList
       .filter((m) => (cat === "ALL" ? true : m.category === cat))
       .filter((m) => (plat === "ALL" ? true : (m.platform || "") === plat))
       .filter((m) => (!search ? true : m.title.toLowerCase().includes(search)))
@@ -583,6 +636,7 @@
         <div>
           <h3 class="movie-card-title">${escapeHtml(movie.title)}</h3>
           <div class="movie-card-badges">
+            ${isWatchedView && watchedListFilter === "ALL" ? `<span class="badge badge-list">${getMovieList(movie) === "extra" ? "🎞️ Extra" : "🍿 Watch List"}</span>` : ""}
             <span class="badge badge-category">${escapeHtml(movie.category)}</span>
             ${movie.platform ? `<span class="badge badge-platform">📡 ${escapeHtml(movie.platform)}</span>` : ""}
             ${filterBadge}
@@ -608,12 +662,23 @@
     });
   }
 
+  function setModalListSegment(listVal) {
+    modalListValue = listVal === "extra" ? "extra" : "watchlist";
+    if (el.movieListSegment) {
+      el.movieListSegment.querySelectorAll(".seg-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.listValue === modalListValue);
+      });
+    }
+  }
+
   function openAddModal() {
     el.modalMovieTitle.textContent = "Add Movie";
     el.movieIdInput.value = "";
     el.movieTitleInput.value = "";
-    el.movieCategoryInput.value = state.categories[0] || "Classic";
+    const defaultCat = state.categories.find((c) => c.toLowerCase() !== "extra" && !MovieImporter.isShowCategory(c)) || state.categories[0] || "Classic";
+    el.movieCategoryInput.value = defaultCat;
     el.moviePlatformInput.value = "";
+    setModalListSegment(libraryListView);
     setModalFilterSegment(false);
     openModal(el.modalMovie);
     setTimeout(() => el.movieTitleInput.focus(), 50);
@@ -627,6 +692,7 @@
     el.movieTitleInput.value = movie.title;
     el.movieCategoryInput.value = movie.category;
     el.moviePlatformInput.value = movie.platform || "";
+    setModalListSegment(getMovieList(movie));
     setModalFilterSegment(movie.requiresFilter);
     openModal(el.modalMovie);
   }
@@ -670,29 +736,36 @@
       .join("");
   }
 
+  function getWatchedPoolForReset() {
+    return state.movies.filter((m) => m.watched && (watchedListFilter === "ALL" || getMovieList(m) === watchedListFilter));
+  }
+
   function updateResetModalConfirmState() {
     const scope = el.resetScopeSelect.value || "ALL";
-    const watched = state.movies.filter((m) => m.watched);
+    const watched = getWatchedPoolForReset();
+    const listLabel = watchedListFilter === "ALL" ? "all lists" : formatListLabel(watchedListFilter);
     const count = scope === "ALL"
       ? watched.length
       : watched.filter((m) => m.category === scope).length;
 
     if (scope === "ALL") {
-      el.btnConfirmReset.textContent = `Reset All (${count})`;
+      el.btnConfirmReset.textContent = watchedListFilter === "ALL"
+        ? `Reset All (${count})`
+        : `Reset All in ${formatListLabel(watchedListFilter)} (${count})`;
       if (el.resetScopeNote) {
-        el.resetScopeNote.textContent = `This will move all ${count} watched movie${count === 1 ? "" : "s"} across every category back to unwatched.`;
+        el.resetScopeNote.textContent = `This will move all ${count} watched movie${count === 1 ? "" : "s"} in ${listLabel} back to unwatched.`;
       }
     } else {
       el.btnConfirmReset.textContent = `Reset ${scope} (${count})`;
       if (el.resetScopeNote) {
-        el.resetScopeNote.textContent = `Only the ${count} watched movie${count === 1 ? "" : "s"} in "${scope}" will be reset. Other categories will stay watched.`;
+        el.resetScopeNote.textContent = `Only the ${count} watched movie${count === 1 ? "" : "s"} in "${scope}" (${listLabel}) will be reset. Other categories will stay watched.`;
       }
     }
     el.btnConfirmReset.disabled = count === 0;
   }
 
   function renderResetModalOptions(preferredCategory) {
-    const watched = state.movies.filter((m) => m.watched);
+    const watched = getWatchedPoolForReset();
     const catOptions = [];
     const availableCats = [];
     state.categories.forEach((cat) => {
@@ -718,6 +791,7 @@
 
   function resetImportModal() {
     pendingImportItems = [];
+    if (el.importDefaultList) el.importDefaultList.value = libraryListView;
     el.importFileInput.value = "";
     el.importPasteInput.value = "";
     el.importPreviewSection.classList.add("hidden");
@@ -791,6 +865,34 @@
   });
 
   // Tonight's Pick controls
+  if (el.pickListSwitcher) {
+    el.pickListSwitcher.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-pick-list]");
+      if (!btn) return;
+      pickList = btn.dataset.pickList === "extra" ? "extra" : "watchlist";
+      currentPickId = null;
+      renderPickSection();
+    });
+  }
+
+  if (el.libraryListSwitcher) {
+    el.libraryListSwitcher.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-library-list]");
+      if (!btn) return;
+      libraryListView = btn.dataset.libraryList === "extra" ? "extra" : "watchlist";
+      renderLibrarySection();
+    });
+  }
+
+  if (el.watchedListSwitcher) {
+    el.watchedListSwitcher.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-watched-list]");
+      if (!btn) return;
+      watchedListFilter = btn.dataset.watchedList || "ALL";
+      renderWatchedSection();
+    });
+  }
+
   el.pickCatPills.addEventListener("click", (e) => {
     const btn = e.target.closest(".pill");
     if (!btn) return;
@@ -906,6 +1008,14 @@
   el.libraryList.addEventListener("click", handleCardClick);
   el.watchedList.addEventListener("click", handleCardClick);
 
+  if (el.movieListSegment) {
+    el.movieListSegment.addEventListener("click", (e) => {
+      const btn = e.target.closest(".seg-btn");
+      if (!btn) return;
+      setModalListSegment(btn.dataset.listValue);
+    });
+  }
+
   el.movieFilterSegment.addEventListener("click", (e) => {
     const btn = e.target.closest(".seg-btn");
     if (!btn) return;
@@ -950,6 +1060,7 @@
       const movie = state.movies.find((m) => m.id === editId);
       if (movie) {
         movie.title = title;
+        movie.list = modalListValue;
         movie.category = category;
         movie.platform = platform;
         movie.requiresFilter = modalFilterValue;
@@ -964,6 +1075,7 @@
       state.movies.push({
         id: MovieStorage.createId("mv"),
         title,
+        list: modalListValue,
         category,
         platform,
         requiresFilter: modalFilterValue,
@@ -971,7 +1083,7 @@
         watchedAt: null,
         isSample: false
       });
-      showToast(`Added "${title}" to ${category}.`);
+      showToast(`Added "${title}" to ${formatListLabel(modalListValue)} (${category}).`);
     }
 
     closeModal(el.modalMovie);
@@ -1063,9 +1175,14 @@
         if (!state.categories.includes(item.category)) {
           state.categories.push(item.category);
         }
+        const chosenList = el.importDefaultList ? el.importDefaultList.value : libraryListView;
+        const targetList = String(item.category || "").trim().toLowerCase() === "extra"
+          ? "extra"
+          : (chosenList === "extra" ? "extra" : "watchlist");
         state.movies.push({
           id: MovieStorage.createId("mv"),
           title: item.title,
+          list: targetList,
           category: item.category,
           platform: item.platform || "",
           requiresFilter: item.requiresFilter,
@@ -1136,7 +1253,8 @@
     const scope = el.resetScopeSelect.value;
     let count = 0;
     state.movies.forEach((m) => {
-      if (m.watched && (scope === "ALL" || m.category === scope)) {
+      const listMatch = watchedListFilter === "ALL" || getMovieList(m) === watchedListFilter;
+      if (m.watched && listMatch && (scope === "ALL" || m.category === scope)) {
         m.watched = false;
         m.watchedAt = null;
         count++;

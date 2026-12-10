@@ -14,15 +14,16 @@
         if (localStorage.getItem("movie_night_android_theme_v1") === "light") {
           document.documentElement.setAttribute("data-theme", "light");
           var m = document.getElementById("meta-theme-color");
-          if (m) m.setAttribute("content", "#ede5cc");
+          if (m) m.setAttribute("content", "#f3e09b");
         }
       } catch (_) {}
     })();
   </script>
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=8" />
-  <link rel="manifest" href="manifest.json?v=8" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=9" />
+  <link rel="apple-touch-icon" href="icon-192.png?v=9" />
+  <link rel="manifest" href="manifest.json?v=9" />
 
-  <link rel="stylesheet" href="styles.css?v=8" />
+  <link rel="stylesheet" href="styles.css?v=9" />
   <!-- SheetJS for .xlsx / .xls spreadsheet imports -->
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -32,7 +33,7 @@
     <header class="app-header">
       <div class="brand">
         <div class="brand-icon" aria-hidden="true">
-          <img src="icon-192.png?v=8" alt="" />
+          <img src="icon-192.png?v=9" alt="" />
         </div>
         <div class="brand-text">
           <h1>Movie Night</h1>
@@ -54,6 +55,18 @@
       <!-- TAB 1: TONIGHT'S PICK -->
       <section id="tab-pick" class="tab-panel active" role="tabpanel">
         <div class="card pick-controls-card">
+          <div class="control-group">
+            <span class="control-label">Movie List</span>
+            <div id="pick-list-switcher" class="list-switcher" role="tablist" aria-label="Choose movie list to roll from">
+              <button class="list-switch-btn active" data-pick-list="watchlist" type="button">
+                🍿 Watch List <span id="pick-count-watchlist" class="list-switch-badge">0</span>
+              </button>
+              <button class="list-switch-btn" data-pick-list="extra" type="button">
+                🎞️ Extra Movies <span id="pick-count-extra" class="list-switch-badge">0</span>
+              </button>
+            </div>
+          </div>
+
           <div class="control-group">
             <span class="control-label">Category</span>
             <div id="pick-category-pills" class="pill-row"></div>
@@ -97,6 +110,7 @@
               <div class="result-eyebrow">★ TONIGHT'S FEATURE ★</div>
               <h2 id="result-title" class="result-title"></h2>
               <div class="result-badges">
+                <span id="result-list-badge" class="badge badge-list"></span>
                 <span id="result-category" class="badge badge-category"></span>
                 <span id="result-platform" class="badge badge-platform hidden"></span>
                 <button id="result-filter-toggle" class="badge badge-clickable" type="button" title="Tap to toggle filter requirement"></button>
@@ -136,6 +150,15 @@
 
         <!-- Library Top Actions -->
         <div class="card library-toolbar">
+          <div id="library-list-switcher" class="list-switcher library-list-switcher" role="tablist" aria-label="Switch movie list">
+            <button class="list-switch-btn active" data-library-list="watchlist" type="button">
+              🍿 Watch List <span id="lib-count-watchlist" class="list-switch-badge">0</span>
+            </button>
+            <button class="list-switch-btn" data-library-list="extra" type="button">
+              🎞️ Extra Movies <span id="lib-count-extra" class="list-switch-badge">0</span>
+            </button>
+          </div>
+
           <div class="toolbar-row">
             <button id="btn-open-add" class="btn btn-primary" type="button">➕ Add Movie</button>
             <button id="btn-open-import" class="btn btn-secondary" type="button">📥 Import</button>
@@ -178,7 +201,12 @@
           <div class="progress-track" aria-hidden="true">
             <div id="watched-progress-bar" class="progress-fill" style="width: 0%"></div>
           </div>
-          <div class="toolbar-filters" style="margin-top: 12px;">
+          <div id="watched-list-switcher" class="list-switcher list-switcher-3" style="margin-top: 12px;" role="tablist" aria-label="Filter watched by movie list">
+            <button class="list-switch-btn active" data-watched-list="ALL" type="button">All Lists</button>
+            <button class="list-switch-btn" data-watched-list="watchlist" type="button">🍿 Watch List</button>
+            <button class="list-switch-btn" data-watched-list="extra" type="button">🎞️ Extra Movies</button>
+          </div>
+          <div class="toolbar-filters" style="margin-top: 10px;">
             <input id="watched-search" class="input" type="search" placeholder="Search watched titles…" autocomplete="off" />
             <div class="filter-select-row">
               <select id="watched-cat-filter" class="select" aria-label="Filter watched list by category"></select>
@@ -221,7 +249,7 @@
     </main>
 
     <footer class="app-footer">
-      <span>Movie Night Android • v8</span>
+      <span>Movie Night Android • v9</span>
     </footer>
   </div>
 
@@ -258,6 +286,13 @@
           <span>Movie Title</span>
           <input id="movie-title-input" class="input" type="text" required placeholder="e.g., Rear Window" autocomplete="off" />
         </label>
+        <div class="field">
+          <span>Movie List</span>
+          <div class="segmented-control" id="movie-list-segment">
+            <button type="button" class="seg-btn active" data-list-value="watchlist">🍿 Watch List</button>
+            <button type="button" class="seg-btn" data-list-value="extra">🎞️ Extra Movies</button>
+          </div>
+        </div>
         <label class="field">
           <span>Category</span>
           <select id="movie-category-input" class="select" required></select>
@@ -333,6 +368,13 @@
         </div>
 
         <div class="import-defaults">
+          <label class="field">
+            <span>Add Movies To</span>
+            <select id="import-default-list" class="select">
+              <option value="watchlist">🍿 Watch List</option>
+              <option value="extra">🎞️ Extra Movies</option>
+            </select>
+          </label>
           <label class="field">
             <span>Default Category (if missing)</span>
             <select id="import-default-category" class="select"></select>
@@ -490,8 +532,8 @@
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <!-- App Modules (flat in root folder for reliable GitHub Pages upload) -->
-  <script src="storage.js?v=8"></script>
-  <script src="importer.js?v=8"></script>
-  <script src="app.js?v=8"></script>
+  <script src="storage.js?v=9"></script>
+  <script src="importer.js?v=9"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>
