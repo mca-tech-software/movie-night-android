@@ -21,6 +21,9 @@
     badgeWatched: document.getElementById("badge-watched"),
     badgeShows: document.getElementById("badge-shows"),
     btnInstallPwa: document.getElementById("btn-install-pwa"),
+    btnThemeToggle: document.getElementById("btn-theme-toggle"),
+    themeToggleIcon: document.getElementById("theme-toggle-icon"),
+    metaThemeColor: document.getElementById("meta-theme-color"),
 
     pickCatPills: document.getElementById("pick-category-pills"),
     pickPlatformFilter: document.getElementById("pick-platform-filter"),
@@ -49,6 +52,7 @@
     libraryCatFilter: document.getElementById("library-cat-filter"),
     libraryPlatformFilter: document.getElementById("library-platform-filter"),
     libraryReqFilter: document.getElementById("library-req-filter"),
+    libraryCategoryStats: document.getElementById("library-category-stats"),
     libraryList: document.getElementById("library-list"),
     libraryEmpty: document.getElementById("library-empty"),
 
@@ -159,6 +163,52 @@
     el.btnInstallPwa.classList.add("hidden");
     showToast("Movie Night installed!");
   });
+
+  /* ================= THEME (DARK / LIGHT MODE) ================= */
+  const THEME_STORAGE_KEY = "movie_night_android_theme_v1";
+
+  function applyTheme(theme) {
+    const isLight = theme === "light";
+    if (isLight) {
+      document.documentElement.setAttribute("data-theme", "light");
+    } else {
+      document.documentElement.removeAttribute("data-theme");
+    }
+    if (el.themeToggleIcon) {
+      el.themeToggleIcon.textContent = isLight ? "☀️" : "🌙";
+    }
+    if (el.btnThemeToggle) {
+      const nextLabel = isLight ? "Switch to Dark Mode" : "Switch to Light Mode";
+      const titleText = isLight ? "Light Mode (tap for Dark Mode)" : "Dark Mode (tap for Light Mode)";
+      el.btnThemeToggle.setAttribute("aria-label", nextLabel);
+      el.btnThemeToggle.setAttribute("title", titleText);
+    }
+    if (el.metaThemeColor) {
+      el.metaThemeColor.setAttribute("content", isLight ? "#f5f2eb" : "#11121a");
+    }
+  }
+
+  function initTheme() {
+    let saved = "dark";
+    try {
+      if (localStorage.getItem(THEME_STORAGE_KEY) === "light") saved = "light";
+    } catch (_) {}
+    applyTheme(saved);
+  }
+
+  if (el.btnThemeToggle) {
+    el.btnThemeToggle.addEventListener("click", () => {
+      const isCurrentlyLight = document.documentElement.getAttribute("data-theme") === "light";
+      const nextTheme = isCurrentlyLight ? "dark" : "light";
+      applyTheme(nextTheme);
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
+      } catch (_) {}
+      showToast(nextTheme === "light" ? "Switched to Light Mode" : "Switched to Dark Mode");
+    });
+  }
+
+  initTheme();
 
   let toastTimer = null;
   function showToast(message) {
@@ -379,13 +429,41 @@
     const req = el.libraryReqFilter.value || "all";
     const plat = el.libraryPlatformFilter.value || "ALL";
 
-    const list = state.movies
+    const categoryMovies = state.movies.filter((m) => (cat === "ALL" ? true : m.category === cat));
+    const totalInCat = categoryMovies.length;
+    const watchedInCat = categoryMovies.filter((m) => m.watched).length;
+    const unwatchedInCat = totalInCat - watchedInCat;
+    const watchedPct = totalInCat ? Math.round((watchedInCat / totalInCat) * 100) : 0;
+
+    const list = categoryMovies
       .filter((m) => !m.watched)
-      .filter((m) => (cat === "ALL" ? true : m.category === cat))
       .filter((m) => (plat === "ALL" ? true : (m.platform || "") === plat))
       .filter((m) => (req === "all" ? true : req === "requires-filter" ? m.requiresFilter : !m.requiresFilter))
       .filter((m) => (!search ? true : m.title.toLowerCase().includes(search)))
       .sort((a, b) => a.title.localeCompare(b.title));
+
+    if (el.libraryCategoryStats) {
+      const scopeLabel = cat === "ALL" ? "All Categories" : cat;
+      const movieWord = totalInCat === 1 ? "movie" : "movies";
+      const extraFilterActive = Boolean(search || plat !== "ALL" || req !== "all");
+      const filterNote = extraFilterActive
+        ? `<div class="library-stats-note">Showing ${list.length} of ${unwatchedInCat} unwatched with active filters</div>`
+        : "";
+      el.libraryCategoryStats.innerHTML = `
+        <div class="library-stats-top">
+          <span class="library-stats-title">${escapeHtml(scopeLabel)}</span>
+          <div class="library-stats-counts">
+            <span class="stat-chip">${totalInCat} ${movieWord}</span>
+            <span class="stat-chip stat-chip-watched">✅ ${watchedInCat} watched</span>
+            <span class="stat-chip stat-chip-left">${unwatchedInCat} left</span>
+          </div>
+        </div>
+        <div class="progress-track library-stats-progress" aria-hidden="true">
+          <div class="progress-fill" style="width: ${watchedPct}%"></div>
+        </div>
+        ${filterNote}
+      `;
+    }
 
     el.libraryEmpty.classList.toggle("hidden", list.length > 0);
     el.libraryList.innerHTML = list.map((m) => renderMovieCard(m, false)).join("");

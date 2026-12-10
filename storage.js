@@ -132,7 +132,7 @@ window.MovieStorage = (function () {
     const payload = {
       app: "Movie Night",
       platform: "Android",
-      version: 6,
+      version: 7,
       exportedAt: new Date().toISOString(),
       categories: state.categories,
       platforms: state.platforms || [...DEFAULT_PLATFORMS],
