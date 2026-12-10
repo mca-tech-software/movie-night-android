@@ -124,6 +124,7 @@
 
     modalReset: document.getElementById("modal-reset"),
     resetScopeSelect: document.getElementById("reset-scope-select"),
+    resetScopeNote: document.getElementById("reset-scope-note"),
     btnConfirmReset: document.getElementById("btn-confirm-reset"),
 
     btnBackupOpen: document.getElementById("btn-backup-open"),
@@ -184,7 +185,7 @@
       el.btnThemeToggle.setAttribute("title", titleText);
     }
     if (el.metaThemeColor) {
-      el.metaThemeColor.setAttribute("content", isLight ? "#f5f2eb" : "#11121a");
+      el.metaThemeColor.setAttribute("content", isLight ? "#ede5cc" : "#11121a");
     }
   }
 
@@ -470,17 +471,29 @@
   }
 
   function renderWatchedSection() {
-    const total = state.movies.length;
-    const watchedAll = state.movies.filter((m) => m.watched);
-    const pct = total ? Math.round((watchedAll.length / total) * 100) : 0;
-
-    el.watchedProgressText.textContent = `${watchedAll.length} of ${total} movies watched (${pct}%)`;
-    el.watchedProgressBar.style.width = `${pct}%`;
-    el.btnOpenReset.disabled = watchedAll.length === 0;
-
     const search = el.watchedSearch.value.trim().toLowerCase();
     const cat = el.watchedCatFilter.value || "ALL";
     const plat = el.watchedPlatformFilter.value || "ALL";
+
+    const watchedAll = state.movies.filter((m) => m.watched);
+    const scopedMovies = cat === "ALL"
+      ? state.movies
+      : state.movies.filter((m) => m.category === cat);
+    const scopedWatched = scopedMovies.filter((m) => m.watched);
+    const total = scopedMovies.length;
+    const pct = total ? Math.round((scopedWatched.length / total) * 100) : 0;
+
+    if (cat === "ALL") {
+      el.watchedProgressText.textContent = `${scopedWatched.length} of ${total} movies watched (${pct}%)`;
+      el.btnOpenReset.textContent = "🔄 Reset Watched…";
+    } else {
+      el.watchedProgressText.textContent = `${scopedWatched.length} of ${total} ${cat} watched (${pct}%)`;
+      el.btnOpenReset.textContent = scopedWatched.length > 0
+        ? `🔄 Reset ${cat} (${scopedWatched.length})…`
+        : "🔄 Reset Watched…";
+    }
+    el.watchedProgressBar.style.width = `${pct}%`;
+    el.btnOpenReset.disabled = watchedAll.length === 0;
 
     const list = watchedAll
       .filter((m) => (cat === "ALL" ? true : m.category === cat))
@@ -657,16 +670,50 @@
       .join("");
   }
 
-  function renderResetModalOptions() {
+  function updateResetModalConfirmState() {
+    const scope = el.resetScopeSelect.value || "ALL";
     const watched = state.movies.filter((m) => m.watched);
-    const options = [`<option value="ALL">All Categories (${watched.length} watched)</option>`];
+    const count = scope === "ALL"
+      ? watched.length
+      : watched.filter((m) => m.category === scope).length;
+
+    if (scope === "ALL") {
+      el.btnConfirmReset.textContent = `Reset All (${count})`;
+      if (el.resetScopeNote) {
+        el.resetScopeNote.textContent = `This will move all ${count} watched movie${count === 1 ? "" : "s"} across every category back to unwatched.`;
+      }
+    } else {
+      el.btnConfirmReset.textContent = `Reset ${scope} (${count})`;
+      if (el.resetScopeNote) {
+        el.resetScopeNote.textContent = `Only the ${count} watched movie${count === 1 ? "" : "s"} in "${scope}" will be reset. Other categories will stay watched.`;
+      }
+    }
+    el.btnConfirmReset.disabled = count === 0;
+  }
+
+  function renderResetModalOptions(preferredCategory) {
+    const watched = state.movies.filter((m) => m.watched);
+    const catOptions = [];
+    const availableCats = [];
     state.categories.forEach((cat) => {
       const count = watched.filter((m) => m.category === cat).length;
       if (count > 0) {
-        options.push(`<option value="${escapeHtml(cat)}">${escapeHtml(cat)} only (${count} watched)</option>`);
+        availableCats.push(cat);
+        catOptions.push(`<option value="${escapeHtml(cat)}">${escapeHtml(cat)} only (${count} watched)</option>`);
       }
     });
-    el.resetScopeSelect.innerHTML = options.join("");
+    const allOption = `<option value="ALL">All Categories (${watched.length} watched)</option>`;
+    // List individual categories first, with All Categories at the bottom so single-category reset is front and center
+    el.resetScopeSelect.innerHTML = [...catOptions, allOption].join("");
+
+    if (preferredCategory && preferredCategory !== "ALL" && availableCats.includes(preferredCategory)) {
+      el.resetScopeSelect.value = preferredCategory;
+    } else if (availableCats.length === 1) {
+      el.resetScopeSelect.value = availableCats[0];
+    } else {
+      el.resetScopeSelect.value = "ALL";
+    }
+    updateResetModalConfirmState();
   }
 
   function resetImportModal() {
@@ -1078,9 +1125,12 @@
 
   // Reset Watched Modal
   el.btnOpenReset.addEventListener("click", () => {
-    renderResetModalOptions();
+    const currentWatchedCat = el.watchedCatFilter ? el.watchedCatFilter.value : "ALL";
+    renderResetModalOptions(currentWatchedCat);
     openModal(el.modalReset);
   });
+
+  el.resetScopeSelect.addEventListener("change", updateResetModalConfirmState);
 
   el.btnConfirmReset.addEventListener("click", () => {
     const scope = el.resetScopeSelect.value;
@@ -1094,7 +1144,8 @@
     });
     closeModal(el.modalReset);
     saveAndRender();
-    showToast(`Reset ${count} movie${count === 1 ? "" : "s"} back to unwatched!`);
+    const label = scope === "ALL" ? "all categories" : scope;
+    showToast(`Reset ${count} movie${count === 1 ? "" : "s"} (${label}) back to unwatched!`);
   });
 
   // Backup & Restore Modal
