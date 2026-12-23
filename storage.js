@@ -150,11 +150,12 @@ window.MovieStorage = (function () {
     }
   }
 
-  function exportJson(state) {
+  function exportJson(state, activeTheme) {
     const payload = {
       app: "Movie Night",
       platform: "Android",
-      version: 9,
+      version: 11,
+      theme: activeTheme || "dark",
       exportedAt: new Date().toISOString(),
       categories: state.categories,
       platforms: state.platforms || [...DEFAULT_PLATFORMS],
@@ -178,7 +179,11 @@ window.MovieStorage = (function () {
     if (!parsed || !Array.isArray(parsed.movies)) {
       throw new Error("Invalid backup file: missing movies list.");
     }
-    return normalizeState(parsed);
+    const normalized = normalizeState(parsed);
+    if (typeof parsed.theme === "string" && parsed.theme.trim()) {
+      normalized._backupTheme = parsed.theme.trim();
+    }
+    return normalized;
   }
 
   return {

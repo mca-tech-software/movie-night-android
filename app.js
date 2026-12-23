@@ -25,8 +25,10 @@
     badgeWatched: document.getElementById("badge-watched"),
     badgeShows: document.getElementById("badge-shows"),
     btnInstallPwa: document.getElementById("btn-install-pwa"),
-    btnThemeToggle: document.getElementById("btn-theme-toggle"),
-    themeToggleIcon: document.getElementById("theme-toggle-icon"),
+    btnSettingsOpen: document.getElementById("btn-settings-open"),
+    modalSettings: document.getElementById("modal-settings"),
+    themeGrid: document.getElementById("theme-grid"),
+    bgParticles: document.getElementById("bg-particles"),
     metaThemeColor: document.getElementById("meta-theme-color"),
 
     pickListSwitcher: document.getElementById("pick-list-switcher"),
@@ -141,8 +143,7 @@
     resetScopeNote: document.getElementById("reset-scope-note"),
     btnConfirmReset: document.getElementById("btn-confirm-reset"),
 
-    btnBackupOpen: document.getElementById("btn-backup-open"),
-    modalBackup: document.getElementById("modal-backup"),
+
     btnExportJson: document.getElementById("btn-export-json"),
     btnChooseBackupFile: document.getElementById("btn-choose-backup-file"),
     inputRestoreJson: document.getElementById("input-restore-json"),
@@ -179,51 +180,187 @@
     showToast("Movie Night installed!");
   });
 
-  /* ================= THEME (DARK / LIGHT MODE) ================= */
+  /* ================= THEMES & BACKGROUNDS (v11) ================= */
   const THEME_STORAGE_KEY = "movie_night_android_theme_v1";
+  const THEMES = {
+    dark: { label: "Classic Dark", color: "#11121a", particles: null },
+    light: { label: "Popcorn Butter", color: "#f3e09b", particles: null },
+    winter: { label: "Winter Snow", color: "#0e1b2e", particles: "snow" },
+    autumn: { label: "Autumn Leaves", color: "#22150e", particles: "leaf" },
+    spring: { label: "Spring Garden", color: "#e6f2e2", particles: null },
+    ocean: { label: "Ocean Breeze", color: "#0b2235", particles: null }
+  };
+  let currentTheme = "dark";
 
-  function applyTheme(theme) {
-    const isLight = theme === "light";
-    if (isLight) {
-      document.documentElement.setAttribute("data-theme", "light");
-    } else {
+  function renderThemeParticles(particleType) {
+    if (!el.bgParticles) return;
+    el.bgParticles.innerHTML = "";
+    if (!particleType) return;
+
+    const count = particleType === "snow" ? 22 : 14;
+    const leafSymbols = ["🍂", "🍁"];
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < count; i++) {
+      const span = document.createElement("span");
+      span.className = `bg-particle bg-particle-${particleType}`;
+      span.textContent = particleType === "snow" ? "❄" : leafSymbols[i % leafSymbols.length];
+      span.style.left = `${(i * 100 / count + (i % 3) * 2.1) % 98}%`;
+      span.style.fontSize = particleType === "snow"
+        ? `${10 + (i % 4) * 4}px`
+        : `${15 + (i % 3) * 5}px`;
+      span.style.animationDuration = `${9 + (i % 6) * 2.2}s`;
+      span.style.animationDelay = `-${(i * 1.7) % 14}s`;
+      frag.appendChild(span);
+    }
+    el.bgParticles.appendChild(frag);
+  }
+
+  function applyTheme(themeId) {
+    const validId = THEMES[themeId] ? themeId : "dark";
+    currentTheme = validId;
+    if (validId === "dark") {
       document.documentElement.removeAttribute("data-theme");
-    }
-    if (el.themeToggleIcon) {
-      el.themeToggleIcon.textContent = isLight ? "☀️" : "🌙";
-    }
-    if (el.btnThemeToggle) {
-      const nextLabel = isLight ? "Switch to Dark Mode" : "Switch to Light Mode";
-      const titleText = isLight ? "Light Mode (tap for Dark Mode)" : "Dark Mode (tap for Light Mode)";
-      el.btnThemeToggle.setAttribute("aria-label", nextLabel);
-      el.btnThemeToggle.setAttribute("title", titleText);
+    } else {
+      document.documentElement.setAttribute("data-theme", validId);
     }
     if (el.metaThemeColor) {
-      el.metaThemeColor.setAttribute("content", isLight ? "#f3e09b" : "#11121a");
+      el.metaThemeColor.setAttribute("content", THEMES[validId].color);
+    }
+    if (el.themeGrid) {
+      el.themeGrid.querySelectorAll("[data-theme-choice]").forEach((btn) => {
+        const isSelected = btn.dataset.themeChoice === validId;
+        btn.classList.toggle("active", isSelected);
+        btn.setAttribute("aria-checked", String(isSelected));
+      });
+    }
+    renderThemeParticles(THEMES[validId].particles);
+  }
+
+  function setAndSaveTheme(themeId, announce) {
+    const validId = THEMES[themeId] ? themeId : "dark";
+    applyTheme(validId);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, validId);
+    } catch (_) {}
+    if (announce) {
+      showToast(`Background: ${THEMES[validId].label}`);
     }
   }
 
   function initTheme() {
     let saved = "dark";
     try {
-      if (localStorage.getItem(THEME_STORAGE_KEY) === "light") saved = "light";
+      const raw = localStorage.getItem(THEME_STORAGE_KEY);
+      if (raw && THEMES[raw]) saved = raw;
     } catch (_) {}
     applyTheme(saved);
   }
 
-  if (el.btnThemeToggle) {
-    el.btnThemeToggle.addEventListener("click", () => {
-      const isCurrentlyLight = document.documentElement.getAttribute("data-theme") === "light";
-      const nextTheme = isCurrentlyLight ? "dark" : "light";
-      applyTheme(nextTheme);
-      try {
-        localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
-      } catch (_) {}
-      showToast(nextTheme === "light" ? "Switched to Light Mode" : "Switched to Dark Mode");
+  if (el.themeGrid) {
+    el.themeGrid.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-theme-choice]");
+      if (!btn) return;
+      setAndSaveTheme(btn.dataset.themeChoice, true);
     });
   }
 
   initTheme();
+
+  /* ================= VOICE DICTATION (ALL TEXT INPUTS) ================= */
+  const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let activeRecognition = null;
+  let activeVoiceBtn = null;
+
+  function stopVoiceRecognition() {
+    if (activeRecognition) {
+      try { activeRecognition.stop(); } catch (_) {}
+      activeRecognition = null;
+    }
+    if (activeVoiceBtn) {
+      activeVoiceBtn.classList.remove("listening");
+      activeVoiceBtn = null;
+    }
+  }
+
+  function initVoiceInputs() {
+    if (!SpeechRecognitionAPI) {
+      document.documentElement.classList.add("voice-unsupported");
+      return;
+    }
+
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest(".voice-btn");
+      if (!btn) return;
+      e.preventDefault();
+
+      const targetId = btn.dataset.voiceTarget;
+      const inputEl = targetId ? document.getElementById(targetId) : null;
+      if (!inputEl) return;
+
+      // Tapping the active mic stops listening
+      if (activeVoiceBtn === btn && activeRecognition) {
+        stopVoiceRecognition();
+        return;
+      }
+
+      stopVoiceRecognition();
+
+      try {
+        const recognition = new SpeechRecognitionAPI();
+        recognition.lang = "en-US";
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+
+        activeRecognition = recognition;
+        activeVoiceBtn = btn;
+        btn.classList.add("listening");
+        showToast("🎤 Listening… speak now");
+
+        recognition.onresult = (event) => {
+          const transcript = event.results && event.results[0] && event.results[0][0]
+            ? event.results[0][0].transcript.trim()
+            : "";
+          if (!transcript) return;
+
+          if (btn.dataset.voiceAppend === "true") {
+            const existing = inputEl.value.trim();
+            inputEl.value = existing ? `${existing}
+${transcript}` : transcript;
+          } else {
+            inputEl.value = transcript;
+          }
+          inputEl.focus();
+          inputEl.dispatchEvent(new Event("input", { bubbles: true }));
+          showToast(`Heard: "${transcript}"`);
+        };
+
+        recognition.onerror = (event) => {
+          if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+            showToast("Microphone permission denied.");
+          } else if (event.error === "no-speech") {
+            showToast("No speech detected. Try again.");
+          } else if (event.error !== "aborted") {
+            showToast("Voice input error. Try again.");
+          }
+        };
+
+        recognition.onend = () => {
+          if (activeVoiceBtn === btn) {
+            btn.classList.remove("listening");
+            activeVoiceBtn = null;
+            activeRecognition = null;
+          }
+        };
+
+        recognition.start();
+      } catch (_) {
+        stopVoiceRecognition();
+        showToast("Could not start voice input.");
+      }
+    });
+  }
+
+  initVoiceInputs();
 
   let toastTimer = null;
   function showToast(message) {
@@ -825,6 +962,9 @@
     el.importPreviewBody.innerHTML = candidates
       .slice(0, 150)
       .map((item) => {
+        const listText = item.isShow
+          ? '<span class="muted">—</span>'
+          : (item.list === "extra" ? "🎞️ Extra" : "🍿 Watch List");
         const filterText = item.isShow ? '<span class="muted">—</span>' : (item.requiresFilter ? "🛡️ Filter" : "✓ None");
         let statusText = `<span style="color:#4ade80">New</span>`;
         if (item.isDuplicate) {
@@ -835,6 +975,7 @@
         return `
           <tr>
             <td>${escapeHtml(item.title)}</td>
+            <td>${listText}</td>
             <td>${escapeHtml(item.category)}</td>
             <td>${item.platform ? escapeHtml(item.platform) : '<span class="muted">—</span>'}</td>
             <td>${filterText}</td>
@@ -950,11 +1091,13 @@
   el.btnOpenAdd.addEventListener("click", openAddModal);
 
   el.btnOpenImport.addEventListener("click", () => {
+    closeModal(el.modalSettings);
     resetImportModal();
     openModal(el.modalImport);
   });
 
   el.btnOpenCategories.addEventListener("click", () => {
+    closeModal(el.modalSettings);
     renderCategoriesModalList();
     renderPlatformsModalList();
     openModal(el.modalCategories);
@@ -1124,7 +1267,8 @@
       const defCat = el.importDefaultCat.value || state.categories[0] || "Classic";
       const defFilter = el.importDefaultFilter.value === "true";
       const defPlatform = el.importDefaultPlatform.value || "";
-      const candidates = await MovieImporter.parseFile(file, defCat, defFilter, defPlatform, getExistingTitleSet(), getExistingShowTitleSet());
+      const defList = el.importDefaultList ? el.importDefaultList.value : libraryListView;
+      const candidates = await MovieImporter.parseFile(file, defCat, defFilter, defPlatform, getExistingTitleSet(), getExistingShowTitleSet(), defList);
       showImportPreview(candidates);
     } catch (err) {
       alert(err.message || "Could not read that file.");
@@ -1140,7 +1284,8 @@
     const defCat = el.importDefaultCat.value || state.categories[0] || "Classic";
     const defFilter = el.importDefaultFilter.value === "true";
     const defPlatform = el.importDefaultPlatform.value || "";
-    const candidates = MovieImporter.parseTextOrCsv(text, defCat, defFilter, defPlatform, getExistingTitleSet(), getExistingShowTitleSet());
+    const defList = el.importDefaultList ? el.importDefaultList.value : libraryListView;
+    const candidates = MovieImporter.parseTextOrCsv(text, defCat, defFilter, defPlatform, getExistingTitleSet(), getExistingShowTitleSet(), defList);
     showImportPreview(candidates);
   });
 
@@ -1176,9 +1321,11 @@
           state.categories.push(item.category);
         }
         const chosenList = el.importDefaultList ? el.importDefaultList.value : libraryListView;
-        const targetList = String(item.category || "").trim().toLowerCase() === "extra"
+        const targetList = item.list === "extra"
           ? "extra"
-          : (chosenList === "extra" ? "extra" : "watchlist");
+          : (item.list === "watchlist"
+            ? "watchlist"
+            : (String(item.category || "").trim().toLowerCase() === "extra" ? "extra" : (chosenList === "extra" ? "extra" : "watchlist")));
         state.movies.push({
           id: MovieStorage.createId("mv"),
           title: item.title,
@@ -1266,10 +1413,12 @@
     showToast(`Reset ${count} movie${count === 1 ? "" : "s"} (${label}) back to unwatched!`);
   });
 
-  // Backup & Restore Modal
-  el.btnBackupOpen.addEventListener("click", () => openModal(el.modalBackup));
+  // Settings, Backup & Restore Modal
+  if (el.btnSettingsOpen) {
+    el.btnSettingsOpen.addEventListener("click", () => openModal(el.modalSettings));
+  }
   el.btnExportJson.addEventListener("click", () => {
-    MovieStorage.exportJson(state);
+    MovieStorage.exportJson(state, currentTheme);
     showToast("Backup downloaded.");
   });
 
@@ -1279,11 +1428,16 @@
     try {
       const text = await file.text();
       const restored = MovieStorage.parseJsonBackup(text);
+      const restoredTheme = restored._backupTheme || null;
+      delete restored._backupTheme;
       const showNote = restored.shows && restored.shows.length ? ` and ${restored.shows.length} shows` : "";
       if (confirm(`Restore ${restored.movies.length} movies${showNote} from backup? This replaces your current list.`)) {
         state = restored;
         currentPickId = null;
-        closeModal(el.modalBackup);
+        if (restoredTheme && THEMES[restoredTheme]) {
+          setAndSaveTheme(restoredTheme, false);
+        }
+        closeModal(el.modalSettings);
         saveAndRender();
         showToast("Backup restored!");
       }

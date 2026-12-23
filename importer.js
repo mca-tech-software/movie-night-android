@@ -1,6 +1,7 @@
 /**
  * Movie Night Android — Multi-Format Importer (.txt, .csv, .xlsx, .xls, and Paste)
- * Skips duplicates cleanly and routes "Show" rows to the Shows tab.
+ * Supports optional 5th "List" column (Watch List / Extra Movies),
+ * skips duplicates cleanly, and routes "Show" rows to the Shows tab.
  */
 window.MovieImporter = (function () {
   function parseFilterValue(raw, fallback) {
@@ -14,6 +15,20 @@ window.MovieImporter = (function () {
       return false;
     }
     return fallback;
+  }
+
+  function parseListValue(raw, category, fallbackList) {
+    const val = String(raw == null ? "" : raw).trim().toLowerCase();
+    if (["extra", "extra movies", "extras", "extra list"].includes(val)) {
+      return "extra";
+    }
+    if (["watch list", "watchlist", "watch", "main", "main list"].includes(val)) {
+      return "watchlist";
+    }
+    if (String(category || "").trim().toLowerCase() === "extra") {
+      return "extra";
+    }
+    return fallbackList === "extra" ? "extra" : "watchlist";
   }
 
   function isShowCategory(cat) {
@@ -55,17 +70,21 @@ window.MovieImporter = (function () {
     const platformIdx = lower.findIndex((h) =>
       ["platform", "streaming platform", "streaming", "service", "where to watch", "app", "provider"].includes(h)
     );
-    const hasHeader = titleIdx !== -1 || catIdx !== -1 || filterIdx !== -1 || platformIdx !== -1;
+    const listIdx = lower.findIndex((h) =>
+      ["list", "movie list", "which list", "watchlist", "watch list", "collection"].includes(h)
+    );
+    const hasHeader = titleIdx !== -1 || catIdx !== -1 || filterIdx !== -1 || platformIdx !== -1 || listIdx !== -1;
     return {
       hasHeader,
       titleIdx: titleIdx !== -1 ? titleIdx : 0,
       catIdx: catIdx !== -1 ? catIdx : 1,
       filterIdx: filterIdx !== -1 ? filterIdx : 2,
-      platformIdx: platformIdx !== -1 ? platformIdx : 3
+      platformIdx: platformIdx !== -1 ? platformIdx : 3,
+      listIdx: listIdx !== -1 ? listIdx : 4
     };
   }
 
-  function rowsToCandidates(rows, defaultCategory, defaultFilter, defaultPlatform, existingMovieTitlesSet, existingShowTitlesSet) {
+  function rowsToCandidates(rows, defaultCategory, defaultFilter, defaultPlatform, existingMovieTitlesSet, existingShowTitlesSet, defaultList) {
     const cleaned = rows
       .map((r) => (Array.isArray(r) ? r : [r]).map((cell) => String(cell == null ? "" : cell).trim()))
       .filter((r) => r.some((cell) => cell.length > 0));
@@ -89,6 +108,8 @@ window.MovieImporter = (function () {
       const requiresFilter = parseFilterValue(row[colMap.filterIdx], defaultFilter);
       const rawPlatform = (row[colMap.platformIdx] || "").trim();
       const platform = rawPlatform ? rawPlatform : (defaultPlatform || "");
+      const rawList = colMap.listIdx < row.length ? row[colMap.listIdx] : "";
+      const list = isShow ? "" : parseListValue(rawList, category, defaultList);
 
       const norm = title.toLowerCase();
       let isDuplicate = false;
@@ -104,6 +125,7 @@ window.MovieImporter = (function () {
         title,
         category: isShow ? "Show" : category,
         isShow,
+        list,
         requiresFilter,
         platform,
         isDuplicate
@@ -113,21 +135,25 @@ window.MovieImporter = (function () {
     return results;
   }
 
-  function parseTextOrCsv(text, defaultCategory, defaultFilter, defaultPlatform, existingMovieTitlesSet, existingShowTitlesSet) {
-    const lines = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n").filter((l) => l.trim().length > 0);
+  function parseTextOrCsv(text, defaultCategory, defaultFilter, defaultPlatform, existingMovieTitlesSet, existingShowTitlesSet, defaultList) {
+    const lines = text.replace(/
+/g, "
+").replace(//g, "
+").split("
+").filter((l) => l.trim().length > 0);
     const rows = lines.map((line) => {
-      if (line.includes("\t")) {
-        return line.split("\t").map((c) => c.trim());
+      if (line.includes("	")) {
+        return line.split("	").map((c) => c.trim());
       }
       if (line.includes(",")) {
         return splitCsvLine(line);
       }
       return [line.trim()];
     });
-    return rowsToCandidates(rows, defaultCategory, defaultFilter, defaultPlatform, existingMovieTitlesSet, existingShowTitlesSet);
+    return rowsToCandidates(rows, defaultCategory, defaultFilter, defaultPlatform, existingMovieTitlesSet, existingShowTitlesSet, defaultList);
   }
 
-  async function parseFile(file, defaultCategory, defaultFilter, defaultPlatform, existingMovieTitlesSet, existingShowTitlesSet) {
+  async function parseFile(file, defaultCategory, defaultFilter, defaultPlatform, existingMovieTitlesSet, existingShowTitlesSet, defaultList) {
     const name = (file.name || "").toLowerCase();
     if (name.endsWith(".xlsx") || name.endsWith(".xls")) {
       if (typeof XLSX === "undefined") {
@@ -137,22 +163,23 @@ window.MovieImporter = (function () {
       const workbook = XLSX.read(buffer, { type: "array" });
       const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
       const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: "" });
-      return rowsToCandidates(rows, defaultCategory, defaultFilter, defaultPlatform, existingMovieTitlesSet, existingShowTitlesSet);
+      return rowsToCandidates(rows, defaultCategory, defaultFilter, defaultPlatform, existingMovieTitlesSet, existingShowTitlesSet, defaultList);
     }
 
     const text = await file.text();
-    return parseTextOrCsv(text, defaultCategory, defaultFilter, defaultPlatform, existingMovieTitlesSet, existingShowTitlesSet);
+    return parseTextOrCsv(text, defaultCategory, defaultFilter, defaultPlatform, existingMovieTitlesSet, existingShowTitlesSet, defaultList);
   }
 
   function downloadSampleCsv() {
     const csv = [
-      "Title,Category,Requires Filter,Platform",
-      "The Sound of Music,Classic,No,Prime Video",
-      "The Bourne Identity,Action,Yes,Fandango",
-      "Father of the Bride,Comedy,No,Apple TV",
-      "White Christmas,Christmas Movies,No,Hallmark+",
-      "Sue Thomas: F.B.Eye,Show,No,Prime Video"
-    ].join("\n");
+      "Title,Category,Requires Filter,Platform,List",
+      "The Sound of Music,Classic,No,Prime Video,Watch List",
+      "The Bourne Identity,Action,Yes,Fandango,Watch List",
+      "Father of the Bride,Comedy,No,Apple TV,Extra Movies",
+      "White Christmas,Christmas Movies,No,Hallmark+,Watch List",
+      "Sue Thomas: F.B.Eye,Show,No,Prime Video,"
+    ].join("
+");
     triggerDownload(csv, "movie-night-sample.csv", "text/csv;charset=utf-8");
   }
 
@@ -162,7 +189,8 @@ window.MovieImporter = (function () {
       "Roman Holiday",
       "Singin' in the Rain",
       "The Court Jester"
-    ].join("\n");
+    ].join("
+");
     triggerDownload(txt, "movie-night-sample.txt", "text/plain;charset=utf-8");
   }
 
@@ -180,6 +208,7 @@ window.MovieImporter = (function () {
 
   return {
     isShowCategory,
+    parseListValue,
     parseTextOrCsv,
     parseFile,
     downloadSampleCsv,

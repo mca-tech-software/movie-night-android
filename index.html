@@ -11,42 +11,52 @@
   <script>
     (function () {
       try {
-        if (localStorage.getItem("movie_night_android_theme_v1") === "light") {
-          document.documentElement.setAttribute("data-theme", "light");
-          var m = document.getElementById("meta-theme-color");
-          if (m) m.setAttribute("content", "#f3e09b");
+        var t = localStorage.getItem("movie_night_android_theme_v1") || "dark";
+        var colors = {
+          dark: "#11121a",
+          light: "#f3e09b",
+          winter: "#0e1b2e",
+          autumn: "#22150e",
+          spring: "#e6f2e2",
+          ocean: "#0b2235"
+        };
+        if (t && t !== "dark" && colors[t]) {
+          document.documentElement.setAttribute("data-theme", t);
         }
+        var m = document.getElementById("meta-theme-color");
+        if (m && colors[t]) m.setAttribute("content", colors[t]);
       } catch (_) {}
     })();
   </script>
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=9" />
-  <link rel="apple-touch-icon" href="icon-192.png?v=9" />
-  <link rel="manifest" href="manifest.json?v=9" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=11" />
+  <link rel="apple-touch-icon" href="icon-192.png?v=11" />
+  <link rel="manifest" href="manifest.json?v=11" />
 
-  <link rel="stylesheet" href="styles.css?v=9" />
+  <link rel="stylesheet" href="styles.css?v=11" />
   <!-- SheetJS for .xlsx / .xls spreadsheet imports -->
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body>
+  <div id="bg-particles" class="bg-particles" aria-hidden="true"></div>
   <div class="app-shell">
     <!-- Compact Phone Header -->
     <header class="app-header">
       <div class="brand">
         <div class="brand-icon" aria-hidden="true">
-          <img src="icon-192.png?v=9" alt="" />
+          <img src="icon-192.png?v=11" alt="" />
         </div>
         <div class="brand-text">
-          <h1>Movie Night</h1>
+          <div class="brand-title-row">
+            <h1>Movie Night</h1>
+            <span class="version-pill" aria-label="Version 11">v11</span>
+          </div>
           <p class="subtitle">Tonight's feature &amp; show tracker</p>
         </div>
       </div>
       <div class="header-actions">
         <button id="btn-install-pwa" class="btn btn-primary btn-sm hidden" type="button">📲 Install</button>
-        <button id="btn-theme-toggle" class="btn btn-ghost btn-sm theme-toggle-btn" type="button" aria-label="Switch to Light Mode" title="Dark Mode (tap for Light Mode)">
-          <span id="theme-toggle-icon" aria-hidden="true">🌙</span>
-        </button>
-        <button id="btn-backup-open" class="btn btn-ghost btn-sm" type="button" title="Backup &amp; Restore">
-          💾 Backup
+        <button id="btn-settings-open" class="btn btn-ghost btn-sm settings-btn" type="button" aria-label="Settings" title="Settings">
+          <span aria-hidden="true">⚙️</span>
         </button>
       </div>
     </header>
@@ -159,14 +169,12 @@
             </button>
           </div>
 
-          <div class="toolbar-row">
-            <button id="btn-open-add" class="btn btn-primary" type="button">➕ Add Movie</button>
-            <button id="btn-open-import" class="btn btn-secondary" type="button">📥 Import</button>
-            <button id="btn-open-categories" class="btn btn-ghost" type="button">🏷️ Lists</button>
+          <div class="toolbar-row toolbar-row-single">
+            <button id="btn-open-add" class="btn btn-primary btn-full" type="button">➕ Add Movie</button>
           </div>
 
           <div class="toolbar-filters">
-            <input id="library-search" class="input" type="search" placeholder="Search unwatched titles…" autocomplete="off" />
+            <div class="voice-field-wrap"><input id="library-search" class="input" type="search" placeholder="Search unwatched titles…" autocomplete="off" /><button type="button" class="voice-btn" data-voice-target="library-search" aria-label="Voice search unwatched movies" title="Voice input">🎤</button></div>
             <div class="filter-select-row">
               <select id="library-cat-filter" class="select" aria-label="Filter library by category"></select>
               <select id="library-platform-filter" class="select" aria-label="Filter library by streaming platform"></select>
@@ -207,7 +215,7 @@
             <button class="list-switch-btn" data-watched-list="extra" type="button">🎞️ Extra Movies</button>
           </div>
           <div class="toolbar-filters" style="margin-top: 10px;">
-            <input id="watched-search" class="input" type="search" placeholder="Search watched titles…" autocomplete="off" />
+            <div class="voice-field-wrap"><input id="watched-search" class="input" type="search" placeholder="Search watched titles…" autocomplete="off" /><button type="button" class="voice-btn" data-voice-target="watched-search" aria-label="Voice search watched movies" title="Voice input">🎤</button></div>
             <div class="filter-select-row">
               <select id="watched-cat-filter" class="select" aria-label="Filter watched list by category"></select>
               <select id="watched-platform-filter" class="select" aria-label="Filter watched list by streaming platform"></select>
@@ -226,7 +234,7 @@
         <div class="card shows-toolbar">
           <form id="form-quick-add-show" class="shows-add-stack">
             <div class="shows-add-form">
-              <input id="quick-show-name" class="input" type="text" placeholder="Add a TV show by name…" autocomplete="off" required />
+              <div class="voice-field-wrap"><input id="quick-show-name" class="input" type="text" placeholder="Add a TV show by name…" autocomplete="off" required /><button type="button" class="voice-btn" data-voice-target="quick-show-name" aria-label="Voice input TV show name" title="Voice input">🎤</button></div>
               <button type="submit" class="btn btn-primary">➕ Add</button>
             </div>
             <select id="quick-show-platform" class="select" aria-label="Streaming platform for new show"></select>
@@ -234,7 +242,7 @@
 
           <div class="toolbar-filters" style="margin-top: 10px;">
             <div class="filter-select-row">
-              <input id="shows-search" class="input" type="search" placeholder="Search shows…" autocomplete="off" />
+              <div class="voice-field-wrap"><input id="shows-search" class="input" type="search" placeholder="Search shows…" autocomplete="off" /><button type="button" class="voice-btn" data-voice-target="shows-search" aria-label="Voice search shows" title="Voice input">🎤</button></div>
               <select id="shows-platform-filter" class="select" aria-label="Filter shows by streaming platform"></select>
             </div>
           </div>
@@ -248,9 +256,6 @@
       </section>
     </main>
 
-    <footer class="app-footer">
-      <span>Movie Night Android • v9</span>
-    </footer>
   </div>
 
   <!-- Android Sticky Bottom Navigation Bar (4 thumb-friendly tabs) -->
@@ -284,7 +289,7 @@
         <input type="hidden" id="movie-id-input" />
         <label class="field">
           <span>Movie Title</span>
-          <input id="movie-title-input" class="input" type="text" required placeholder="e.g., Rear Window" autocomplete="off" />
+          <div class="voice-field-wrap"><input id="movie-title-input" class="input" type="text" required placeholder="e.g., Rear Window" autocomplete="off" /><button type="button" class="voice-btn" data-voice-target="movie-title-input" aria-label="Voice input movie title" title="Voice input">🎤</button></div>
         </label>
         <div class="field">
           <span>Movie List</span>
@@ -327,7 +332,7 @@
         <input type="hidden" id="show-id-input" />
         <label class="field">
           <span>Show Name</span>
-          <input id="show-title-input" class="input" type="text" required autocomplete="off" />
+          <div class="voice-field-wrap"><input id="show-title-input" class="input" type="text" required autocomplete="off" /><button type="button" class="voice-btn" data-voice-target="show-title-input" aria-label="Voice input show title" title="Voice input">🎤</button></div>
         </label>
         <label class="field">
           <span>Streaming Platform</span>
@@ -397,7 +402,7 @@
             <input id="import-file-input" class="sr-file-input" type="file" />
             <div class="dropzone-icon">📄</div>
             <div class="dropzone-title">Choose a .TXT, .CSV, .XLSX, or .XLS file</div>
-            <div class="dropzone-sub">Auto-detects Title, Category, Requires Filter, and Platform. Rows categorized as "Show" go to the Shows tab; duplicates are skipped.</div>
+            <div class="dropzone-sub">Auto-detects Title, Category, Requires Filter, Platform, and optional List (Watch List / Extra Movies). Rows categorized as "Show" go to the Shows tab; duplicates are skipped.</div>
             <button id="btn-choose-import-file" type="button" class="btn btn-primary btn-sm" style="margin-top: 12px;">
               📂 Browse Phone Files
             </button>
@@ -411,8 +416,8 @@
 
         <div id="import-panel-paste" class="import-panel hidden">
           <label class="field">
-            <span>Paste titles (Title, Category, Requires Filter, Platform)</span>
-            <textarea id="import-paste-input" class="textarea" rows="6" placeholder="Casablanca, Classic, No, Prime Video&#10;White Christmas, Christmas Movies, No, Fandango&#10;Mission: Impossible - Dead Reckoning, Action, Yes, Paramount+"></textarea>
+            <span>Paste titles (Title, Category, Requires Filter, Platform, List)</span>
+            <div class="voice-field-wrap voice-textarea-wrap"><textarea id="import-paste-input" class="textarea" rows="6" placeholder="Casablanca, Classic, No, Prime Video, Watch List&#10;White Christmas, Christmas Movies, No, Fandango, Watch List&#10;Mission: Impossible - Dead Reckoning, Action, Yes, Paramount+, Extra Movies"></textarea><button type="button" class="voice-btn voice-btn-textarea" data-voice-target="import-paste-input" data-voice-append="true" aria-label="Voice dictate movie list" title="Voice input (appends line)">🎤</button></div>
           </label>
           <button id="btn-parse-paste" type="button" class="btn btn-secondary btn-full">Preview Pasted List</button>
         </div>
@@ -427,6 +432,7 @@
               <thead>
                 <tr>
                   <th>Title</th>
+                  <th>List</th>
                   <th>Category</th>
                   <th>Platform</th>
                   <th>Filter</th>
@@ -461,7 +467,7 @@
 
         <div id="manage-panel-categories">
           <form id="form-add-category" class="inline-form">
-            <input id="new-category-input" class="input" type="text" placeholder="New category (e.g., Mystery)" autocomplete="off" required />
+            <div class="voice-field-wrap"><input id="new-category-input" class="input" type="text" placeholder="New category (e.g., Mystery)" autocomplete="off" required /><button type="button" class="voice-btn" data-voice-target="new-category-input" aria-label="Voice input new category" title="Voice input">🎤</button></div>
             <button type="submit" class="btn btn-primary">Add</button>
           </form>
           <ul id="categories-manage-list" class="category-list"></ul>
@@ -469,7 +475,7 @@
 
         <div id="manage-panel-platforms" class="hidden">
           <form id="form-add-platform" class="inline-form">
-            <input id="new-platform-input" class="input" type="text" placeholder="New platform (e.g., Netflix)" autocomplete="off" required />
+            <div class="voice-field-wrap"><input id="new-platform-input" class="input" type="text" placeholder="New platform (e.g., Netflix)" autocomplete="off" required /><button type="button" class="voice-btn" data-voice-target="new-platform-input" aria-label="Voice input new platform" title="Voice input">🎤</button></div>
             <button type="submit" class="btn btn-primary">Add</button>
           </form>
           <ul id="platforms-manage-list" class="category-list"></ul>
@@ -505,25 +511,66 @@
     </div>
   </div>
 
-  <!-- MODAL: BACKUP & RESTORE -->
-  <div id="modal-backup" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-backup-title">
+  <!-- MODAL: SETTINGS -->
+  <div id="modal-settings" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-settings-title">
     <div class="modal-card">
       <div class="modal-header">
-        <h3 id="modal-backup-title">Backup &amp; Restore</h3>
-        <button class="icon-btn modal-close" data-close="modal-backup" type="button" aria-label="Close">✕</button>
+        <h3 id="modal-settings-title">⚙️ Settings</h3>
+        <button class="icon-btn modal-close" data-close="modal-settings" type="button" aria-label="Close">✕</button>
       </div>
       <div class="modal-body">
-        <p class="muted" style="margin-bottom: 16px;">
-          Your movies, TV shows, categories, and platforms are saved automatically on this phone. Export a JSON backup anytime to keep a spare copy.
-        </p>
-        <div class="backup-actions">
-          <button id="btn-export-json" type="button" class="btn btn-primary btn-full">⬇ Export JSON Backup</button>
-          <button id="btn-choose-backup-file" type="button" class="btn btn-secondary btn-full">⬆ Restore JSON Backup File</button>
-          <input id="input-restore-json" class="sr-file-input" type="file" />
+        <div class="settings-section">
+          <div class="settings-section-title">Appearance &amp; Background</div>
+          <div id="theme-grid" class="theme-grid" role="radiogroup" aria-label="Choose app background theme">
+            <button type="button" class="theme-tile active" data-theme-choice="dark">
+              <span class="theme-swatch swatch-dark" aria-hidden="true">🎬</span>
+              <span class="theme-tile-name">Classic Dark</span>
+            </button>
+            <button type="button" class="theme-tile" data-theme-choice="light">
+              <span class="theme-swatch swatch-light" aria-hidden="true">🍿</span>
+              <span class="theme-tile-name">Popcorn Butter</span>
+            </button>
+            <button type="button" class="theme-tile" data-theme-choice="winter">
+              <span class="theme-swatch swatch-winter" aria-hidden="true">❄️</span>
+              <span class="theme-tile-name">Winter Snow</span>
+            </button>
+            <button type="button" class="theme-tile" data-theme-choice="autumn">
+              <span class="theme-swatch swatch-autumn" aria-hidden="true">🍂</span>
+              <span class="theme-tile-name">Autumn Leaves</span>
+            </button>
+            <button type="button" class="theme-tile" data-theme-choice="spring">
+              <span class="theme-swatch swatch-spring" aria-hidden="true">🌸</span>
+              <span class="theme-tile-name">Spring Garden</span>
+            </button>
+            <button type="button" class="theme-tile" data-theme-choice="ocean">
+              <span class="theme-swatch swatch-ocean" aria-hidden="true">🌊</span>
+              <span class="theme-tile-name">Ocean Breeze</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-section-title">Library Tools</div>
+          <div class="backup-actions">
+            <button id="btn-open-import" type="button" class="btn btn-secondary btn-full">📥 Import Movies &amp; Shows</button>
+            <button id="btn-open-categories" type="button" class="btn btn-secondary btn-full">🏷️ Categories &amp; Platforms</button>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-section-title">Backup &amp; Restore</div>
+          <p class="muted" style="margin: 0 0 12px; font-size: 0.84rem;">
+            Your movies, TV shows, categories, platforms, and theme are saved automatically on this phone. Export a JSON backup anytime to keep a spare copy.
+          </p>
+          <div class="backup-actions">
+            <button id="btn-export-json" type="button" class="btn btn-primary btn-full">⬇ Export JSON Backup</button>
+            <button id="btn-choose-backup-file" type="button" class="btn btn-secondary btn-full">⬆ Restore JSON Backup File</button>
+            <input id="input-restore-json" class="sr-file-input" type="file" />
+          </div>
         </div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-ghost modal-close" data-close="modal-backup">Close</button>
+        <button type="button" class="btn btn-ghost modal-close" data-close="modal-settings">Done</button>
       </div>
     </div>
   </div>
@@ -532,8 +579,8 @@
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <!-- App Modules (flat in root folder for reliable GitHub Pages upload) -->
-  <script src="storage.js?v=9"></script>
-  <script src="importer.js?v=9"></script>
-  <script src="app.js?v=9"></script>
+  <script src="storage.js?v=11"></script>
+  <script src="importer.js?v=11"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>
