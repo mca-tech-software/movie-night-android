@@ -31,11 +31,11 @@
       } catch (_) {}
     })();
   </script>
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=15" />
-  <link rel="apple-touch-icon" href="icon-192.png?v=15" />
-  <link rel="manifest" href="manifest.json?v=15" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=16" />
+  <link rel="apple-touch-icon" href="icon-192.png?v=16" />
+  <link rel="manifest" href="manifest.json?v=16" />
 
-  <link rel="stylesheet" href="styles.css?v=15" />
+  <link rel="stylesheet" href="styles.css?v=16" />
   <!-- SheetJS for .xlsx / .xls spreadsheet imports -->
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -58,12 +58,12 @@
     <header class="app-header">
       <div class="brand">
         <div class="brand-icon" aria-hidden="true">
-          <img src="icon-192.png?v=15" alt="" />
+          <img src="icon-192.png?v=16" alt="" />
         </div>
         <div class="brand-text">
           <div class="brand-title-row">
             <h1>Movie Night</h1>
-            <span class="version-pill" aria-label="Version 15">v15</span>
+            <span class="version-pill" aria-label="Version 16">v16</span>
           </div>
           <p class="subtitle">Tonight's feature &amp; show tracker</p>
         </div>
@@ -93,7 +93,7 @@
           </div>
 
           <div class="control-group">
-            <span class="control-label">Category</span>
+            <span class="control-label">Categories (tap one or more)</span>
             <div id="pick-category-pills" class="pill-row"></div>
           </div>
 
@@ -122,7 +122,7 @@
             <div id="reel-idle" class="reel-state">
               <div class="reel-icon">🍿</div>
               <h2>Ready for Movie Night?</h2>
-              <p>Pick a category above (or All Categories) and roll the reel.</p>
+              <p>Pick one or more categories above (or All Categories) and roll the reel.</p>
             </div>
 
             <div id="reel-spinning" class="reel-state hidden">
@@ -195,11 +195,19 @@
               <select id="library-cat-filter" class="select" aria-label="Filter library by category"></select>
               <select id="library-platform-filter" class="select" aria-label="Filter library by streaming platform"></select>
             </div>
-            <select id="library-req-filter" class="select" aria-label="Filter library by filter requirement">
-              <option value="all">All Filter Statuses</option>
-              <option value="no-filter">✓ No Filter Needed</option>
-              <option value="requires-filter">🛡️ Requires Filter</option>
-            </select>
+            <div class="filter-select-row">
+              <select id="library-req-filter" class="select" aria-label="Filter library by filter requirement">
+                <option value="all">All Filter Statuses</option>
+                <option value="no-filter">✓ No Filter Needed</option>
+                <option value="requires-filter">🛡️ Requires Filter</option>
+              </select>
+              <select id="library-sort" class="select" aria-label="Sort library alphabetically">
+                <option value="az">Sort: A → Z</option>
+                <option value="za">Sort: Z → A</option>
+                <option value="az-no-article">Sort: A → Z (Ignore The/A/An)</option>
+                <option value="za-no-article">Sort: Z → A (Ignore The/A/An)</option>
+              </select>
+            </div>
           </div>
 
           <div id="library-category-stats" class="library-stats-bar" aria-live="polite"></div>
@@ -259,7 +267,15 @@
 
           <div class="toolbar-filters">
             <div class="voice-field-wrap"><input id="shows-search" class="input" type="search" placeholder="Search shows…" autocomplete="off" /><button type="button" class="voice-btn" data-voice-target="shows-search" aria-label="Voice search shows" title="Voice input">🎤</button></div>
-            <select id="shows-platform-filter" class="select" aria-label="Filter shows by streaming platform"></select>
+            <div class="filter-select-row">
+              <select id="shows-platform-filter" class="select" aria-label="Filter shows by streaming platform"></select>
+              <select id="shows-sort" class="select" aria-label="Sort shows alphabetically">
+                <option value="az">Sort: A → Z</option>
+                <option value="za">Sort: Z → A</option>
+                <option value="az-no-article">Sort: A → Z (Ignore The/A/An)</option>
+                <option value="za-no-article">Sort: Z → A (Ignore The/A/An)</option>
+              </select>
+            </div>
           </div>
           <p class="shows-hint">Tip: Tapping <strong>+</strong> on Season automatically resets Episode back to 1.</p>
         </div>
@@ -604,7 +620,7 @@
         <div class="settings-section">
           <div class="settings-section-title">App Updates</div>
           <p id="update-status-text" class="muted" style="margin: 0 0 10px; font-size: 0.84rem;">
-            Current version: <strong>v15</strong>. Updates wait for your approval before installing.
+            Current version: <strong>v16</strong>. Updates wait for your approval before installing.
           </p>
           <button id="btn-check-updates" type="button" class="btn btn-secondary btn-full">🔄 Check for Updates</button>
         </div>
@@ -625,8 +641,8 @@
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <!-- App Modules (flat in root folder) -->
-  <script src="storage.js?v=15"></script>
-  <script src="importer.js?v=15"></script>
-  <script src="app.js?v=15"></script>
+  <script src="storage.js?v=16"></script>
+  <script src="importer.js?v=16"></script>
+  <script src="app.js?v=16"></script>
 </body>
 </html>

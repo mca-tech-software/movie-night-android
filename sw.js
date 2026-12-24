@@ -2,18 +2,18 @@
  * Movie Night — Service Worker (Relative Paths)
  * Manual user-approved updates: never calls skipWaiting() automatically.
  */
-const CACHE_NAME = "movie-night-v15";
+const CACHE_NAME = "movie-night-v16";
 const CORE_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=15",
-  "./storage.js?v=15",
-  "./importer.js?v=15",
-  "./app.js?v=15",
-  "./manifest.json?v=15",
-  "./icon-192.png?v=15",
-  "./icon-512.png?v=15",
-  "./icon-maskable-512.png?v=15"
+  "./styles.css?v=16",
+  "./storage.js?v=16",
+  "./importer.js?v=16",
+  "./app.js?v=16",
+  "./manifest.json?v=16",
+  "./icon-192.png?v=16",
+  "./icon-512.png?v=16",
+  "./icon-maskable-512.png?v=16"
 ];
 
 self.addEventListener("install", (event) => {

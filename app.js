@@ -8,7 +8,7 @@
   let pickList = "watchlist";
   let libraryListView = "watchlist";
   let watchedListFilter = "ALL";
-  let pickCategory = "ALL";
+  let pickCategories = [];
   let pickPlatform = "ALL";
   let pickFilterMode = "all";
   let currentPickId = null;
@@ -74,6 +74,7 @@
     libraryCatFilter: document.getElementById("library-cat-filter"),
     libraryPlatformFilter: document.getElementById("library-platform-filter"),
     libraryReqFilter: document.getElementById("library-req-filter"),
+    librarySort: document.getElementById("library-sort"),
     libraryCategoryStats: document.getElementById("library-category-stats"),
     libraryList: document.getElementById("library-list"),
     libraryEmpty: document.getElementById("library-empty"),
@@ -91,6 +92,7 @@
     showsCountPill: document.getElementById("shows-count-pill"),
     btnOpenAddShow: document.getElementById("btn-open-add-show"),
     showsPlatformFilter: document.getElementById("shows-platform-filter"),
+    showsSort: document.getElementById("shows-sort"),
     showsSearch: document.getElementById("shows-search"),
     showsList: document.getElementById("shows-list"),
     showsEmpty: document.getElementById("shows-empty"),
@@ -172,7 +174,7 @@
   };
 
   /* ================= MANUAL USER-APPROVED PWA UPDATES ================= */
-  const APP_VERSION = "v15";
+  const APP_VERSION = "v16";
   let swRegistration = null;
   let waitingWorker = null;
   let updateBannerDismissed = false;
@@ -576,6 +578,22 @@
     return tokens.every((tok) => cleanTitle.includes(tok) || compactTitle.includes(tok));
   }
 
+  function stripLeadingArticle(title) {
+    return String(title || "").trim().replace(/^(?:the|a|an)\s+/i, "");
+  }
+
+  function compareTitlesAlphabetical(titleA, titleB, sortMode) {
+    const mode = sortMode || "az";
+    const ignoreArticle = mode === "az-no-article" || mode === "za-no-article";
+    const aKey = ignoreArticle ? stripLeadingArticle(titleA) : String(titleA || "").trim();
+    const bKey = ignoreArticle ? stripLeadingArticle(titleB) : String(titleB || "").trim();
+    let cmp = aKey.localeCompare(bKey, undefined, { sensitivity: "base", numeric: true });
+    if (cmp === 0) {
+      cmp = String(titleA || "").localeCompare(String(titleB || ""), undefined, { sensitivity: "base", numeric: true });
+    }
+    return (mode === "za" || mode === "za-no-article") ? -cmp : cmp;
+  }
+
   const DVD_FILTER_VALUE = "DVDs";
 
   function isMovieOnDvd(movie) {
@@ -603,7 +621,7 @@
       const catLower = String(m.category || "").trim().toLowerCase();
       if (catLower === "show" || catLower === "shows") return false;
       if (getMovieList(m) !== pickList) return false;
-      if (pickCategory !== "ALL" && m.category !== pickCategory) return false;
+      if (pickCategories.length > 0 && !pickCategories.includes(m.category)) return false;
       if (!matchesPlatformFilter(m, pickPlatform)) return false;
       if (pickFilterMode === "requires-filter" && !m.requiresFilter) return false;
       if (pickFilterMode === "no-filter" && m.requiresFilter) return false;
@@ -681,20 +699,16 @@
   }
 
   function renderPickSection() {
-    if (pickCategory !== "ALL" && !state.categories.includes(pickCategory)) {
-      pickCategory = "ALL";
-    }
-
     const pickableCategories = state.categories.filter((cat) => !MovieImporter.isShowCategory(cat));
-    if (pickCategory !== "ALL" && !pickableCategories.includes(pickCategory)) {
-      pickCategory = "ALL";
-    }
+    pickCategories = pickCategories.filter((cat) => pickableCategories.includes(cat));
+    const isAllSelected = pickCategories.length === 0;
 
     const pillsHtml = [
-      `<button class="pill ${pickCategory === "ALL" ? "active" : ""}" data-cat="ALL" type="button">All Categories</button>`,
-      ...pickableCategories.map(
-        (cat) => `<button class="pill ${pickCategory === cat ? "active" : ""}" data-cat="${escapeHtml(cat)}" type="button">${escapeHtml(cat)}</button>`
-      )
+      `<button class="pill ${isAllSelected ? "active" : ""}" data-cat="ALL" type="button" aria-pressed="${isAllSelected}">All Categories</button>`,
+      ...pickableCategories.map((cat) => {
+        const active = pickCategories.includes(cat);
+        return `<button class="pill ${active ? "active" : ""}" data-cat="${escapeHtml(cat)}" type="button" aria-pressed="${active}">${escapeHtml(cat)}</button>`;
+      })
     ].join("");
     el.pickCatPills.innerHTML = pillsHtml;
 
@@ -710,9 +724,10 @@
 
     const pool = getFilteredRollPool();
     const listName = formatListLabel(pickList);
+    const catSummary = pickCategories.length > 0 ? ` • ${pickCategories.join(", ")}` : "";
     const label = pool.length === 1
-      ? `1 unwatched movie ready in ${listName}`
-      : `${pool.length} unwatched movies ready in ${listName}`;
+      ? `1 unwatched movie ready in ${listName}${catSummary}`
+      : `${pool.length} unwatched movies ready in ${listName}${catSummary}`;
     el.poolCountText.textContent = label;
     el.btnRoll.disabled = isRolling || pool.length === 0;
 
@@ -847,7 +862,7 @@
       .filter((m) => matchesPlatformFilter(m, plat))
       .filter((m) => (req === "all" ? true : req === "requires-filter" ? m.requiresFilter : !m.requiresFilter))
       .filter((m) => matchesTitleSearch(m.title, search))
-      .sort((a, b) => a.title.localeCompare(b.title));
+      .sort((a, b) => compareTitlesAlphabetical(a.title, b.title, el.librarySort ? el.librarySort.value : "az"));
 
     if (el.libraryCategoryStats) {
       const listName = isSearching ? "Watch List & Extra Movies" : formatListLabel(libraryListView);
@@ -934,7 +949,7 @@
     const list = shows
       .filter((s) => (plat === "ALL" ? true : (s.platform || "") === plat))
       .filter((s) => matchesTitleSearch(s.title, search))
-      .sort((a, b) => a.title.localeCompare(b.title));
+      .sort((a, b) => compareTitlesAlphabetical(a.title, b.title, el.showsSort ? el.showsSort.value : "az"));
 
     if (el.showsCountPill) {
       const total = shows.length;
@@ -1439,7 +1454,14 @@
   el.pickCatPills.addEventListener("click", (e) => {
     const btn = e.target.closest(".pill");
     if (!btn) return;
-    pickCategory = btn.dataset.cat;
+    const chosen = btn.dataset.cat;
+    if (chosen === "ALL") {
+      pickCategories = [];
+    } else if (pickCategories.includes(chosen)) {
+      pickCategories = pickCategories.filter((c) => c !== chosen);
+    } else {
+      pickCategories = [...pickCategories, chosen];
+    }
     currentPickId = null;
     renderPickSection();
   });
@@ -1507,7 +1529,7 @@
     openModal(el.modalCategories);
   });
 
-  [el.librarySearch, el.libraryCatFilter, el.libraryPlatformFilter, el.libraryReqFilter].forEach((ctrl) => {
+  [el.librarySearch, el.libraryCatFilter, el.libraryPlatformFilter, el.libraryReqFilter, el.librarySort].filter(Boolean).forEach((ctrl) => {
     ctrl.addEventListener("input", renderLibrarySection);
     ctrl.addEventListener("change", renderLibrarySection);
   });
@@ -1874,7 +1896,7 @@
       }
       state.categories = state.categories.map((c) => (c === oldCat ? newName : c));
       state.movies.forEach((m) => { if (m.category === oldCat) m.category = newName; });
-      if (pickCategory === oldCat) pickCategory = newName;
+      pickCategories = pickCategories.map((c) => (c === oldCat ? newName : c));
       if (el.libraryCatFilter && el.libraryCatFilter.value === oldCat) el.libraryCatFilter.value = newName;
       if (el.watchedCatFilter && el.watchedCatFilter.value === oldCat) el.watchedCatFilter.value = newName;
       activeCatAction = null;
@@ -1935,7 +1957,9 @@
 
       if (removeAfter) {
         state.categories = state.categories.filter((c) => c !== sourceCat);
-        if (pickCategory === sourceCat) pickCategory = targetCat;
+        if (pickCategories.includes(sourceCat)) {
+          pickCategories = [...new Set(pickCategories.map((c) => (c === sourceCat ? targetCat : c)))];
+        }
         if (el.libraryCatFilter && el.libraryCatFilter.value === sourceCat) el.libraryCatFilter.value = targetCat;
         if (el.watchedCatFilter && el.watchedCatFilter.value === sourceCat) el.watchedCatFilter.value = targetCat;
       }
@@ -1967,7 +1991,7 @@
 
     if (!confirm(`Remove category "${cat}"?`)) return;
     state.categories = state.categories.filter((c) => c !== cat);
-    if (pickCategory === cat) pickCategory = "ALL";
+    pickCategories = pickCategories.filter((c) => c !== cat);
     activeCatAction = null;
     saveAndRender();
     renderCategoriesModalList();
@@ -2061,6 +2085,7 @@
 
   el.showsSearch.addEventListener("input", renderShowsSection);
   el.showsPlatformFilter.addEventListener("change", renderShowsSection);
+  if (el.showsSort) el.showsSort.addEventListener("change", renderShowsSection);
 
   el.showsList.addEventListener("click", (e) => {
     const btn = e.target.closest("[data-show-action]");
