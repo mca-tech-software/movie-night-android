@@ -1,5 +1,5 @@
 /**
- * Movie Night Android — Multi-Format Importer (.txt, .csv, .xlsx, .xls, and Paste)
+ * Movie Night — Multi-Format Importer (.txt, .csv, .xlsx, .xls, and Paste)
  * Supports optional 5th "List" column (Watch List / Extra Movies),
  * skips duplicates cleanly, and routes "Show" rows to the Shows tab.
  */
@@ -138,7 +138,8 @@ window.MovieImporter = (function () {
   function parseTextOrCsv(text, defaultCategory, defaultFilter, defaultPlatform, existingMovieTitlesSet, existingShowTitlesSet, defaultList) {
     const lines = text.replace(/
 /g, "
-").replace(//g, "
+").replace(/
+/g, "
 ").split("
 ").filter((l) => l.trim().length > 0);
     const rows = lines.map((line) => {

@@ -1,4 +1,4 @@
-/* Movie Night Android — Phone-First Classic Cinema Theme */
+/* Movie Night — Responsive Classic Cinema Theme (Phone & iPad) */
 
 :root {
   --bg: #11121a;
@@ -102,7 +102,7 @@ html, body {
   flex-shrink: 0;
 }
 
-/* Sticky Android Bottom Nav */
+/* Sticky Bottom Nav */
 .bottom-nav {
   position: fixed;
   left: 0;
@@ -1790,4 +1790,74 @@ html, body {
 
 :root[data-theme="ocean"] .stage-card {
   background: linear-gradient(180deg, #163f61 0%, #0f2c44 100%);
+}
+
+
+/* ================= MANUAL UPDATE BANNER (v12) ================= */
+.update-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: 14px;
+  background: var(--bg-card);
+  border: 1.5px solid var(--gold);
+  box-shadow: var(--shadow);
+}
+
+.update-banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.update-banner-text strong {
+  font-size: 0.88rem;
+  color: var(--gold);
+}
+
+.update-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+
+/* ================= IPAD / TABLET RESPONSIVE POLISH (v12) ================= */
+@media (min-width: 768px) {
+  .app-shell {
+    max-width: 860px;
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+
+  .movie-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .movie-card {
+    justify-content: space-between;
+  }
+
+  .shows-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .theme-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .bottom-nav {
+    padding-left: max(16px, calc((100vw - 860px) / 2));
+    padding-right: max(16px, calc((100vw - 860px) / 2));
+  }
 }

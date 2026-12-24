@@ -1,5 +1,5 @@
 /**
- * Movie Night Android — Storage & State Layer (Watch List + Extra Movies + Shows + Platforms)
+ * Movie Night — Storage & State Layer (Watch List + Extra Movies + Shows + Platforms)
  */
 window.MovieStorage = (function () {
   const STORAGE_KEY = "movie_night_android_v1";
@@ -132,7 +132,7 @@ window.MovieStorage = (function () {
       if (changed) save(state);
       return state;
     } catch (err) {
-      console.error("Failed to load Movie Night Android data:", err);
+      console.error("Failed to load Movie Night data:", err);
       return {
         categories: [...DEFAULT_CATEGORIES],
         platforms: [...DEFAULT_PLATFORMS],
@@ -146,15 +146,14 @@ window.MovieStorage = (function () {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (err) {
-      console.error("Failed to save Movie Night Android data:", err);
+      console.error("Failed to save Movie Night data:", err);
     }
   }
 
   function exportJson(state, activeTheme) {
     const payload = {
       app: "Movie Night",
-      platform: "Android",
-      version: 11,
+      version: 12,
       theme: activeTheme || "dark",
       exportedAt: new Date().toISOString(),
       categories: state.categories,

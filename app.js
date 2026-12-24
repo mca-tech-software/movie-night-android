@@ -1,5 +1,5 @@
 /**
- * Movie Night Android — Main Application Controller
+ * Movie Night — Main Application Controller
  */
 (function () {
   let state = MovieStorage.load();
@@ -25,6 +25,11 @@
     badgeWatched: document.getElementById("badge-watched"),
     badgeShows: document.getElementById("badge-shows"),
     btnInstallPwa: document.getElementById("btn-install-pwa"),
+    updateBanner: document.getElementById("update-banner"),
+    btnUpdateApply: document.getElementById("btn-update-apply"),
+    btnUpdateDismiss: document.getElementById("btn-update-dismiss"),
+    btnCheckUpdates: document.getElementById("btn-check-updates"),
+    updateStatusText: document.getElementById("update-status-text"),
     btnSettingsOpen: document.getElementById("btn-settings-open"),
     modalSettings: document.getElementById("modal-settings"),
     themeGrid: document.getElementById("theme-grid"),
@@ -151,16 +156,145 @@
     toast: document.getElementById("toast")
   };
 
-  // Register Android PWA Service Worker (relative path)
-  if ("serviceWorker" in navigator) {
-    window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./sw.js").catch((err) => {
-        console.warn("Service worker registration skipped:", err);
-      });
+  /* ================= MANUAL USER-APPROVED PWA UPDATES (v12) ================= */
+  const APP_VERSION = "v12";
+  let swRegistration = null;
+  let waitingWorker = null;
+  let updateBannerDismissed = false;
+  let userApprovedUpdate = false;
+  let isReloadingForUpdate = false;
+
+  function setUpdateStatus(htmlMsg) {
+    if (el.updateStatusText) {
+      el.updateStatusText.innerHTML = htmlMsg;
+    }
+  }
+
+  function showUpdateBanner(worker, forceShow) {
+    if (worker) waitingWorker = worker;
+    setUpdateStatus(`<strong>Update ready!</strong> Tap <strong>Update Now</strong> in the top banner to install.`);
+    if (el.updateBanner && (forceShow || !updateBannerDismissed)) {
+      el.updateBanner.classList.remove("hidden");
+    }
+  }
+
+  function trackInstallingWorker(worker, announceWhenReady) {
+    if (!worker) return;
+    worker.addEventListener("statechange", () => {
+      if (worker.state === "installed" && navigator.serviceWorker.controller) {
+        showUpdateBanner(worker, Boolean(announceWhenReady));
+        if (announceWhenReady) {
+          showToast("Update available! Tap Update Now at the top.");
+        }
+      }
     });
   }
 
-  // Capture Android Chrome Install App prompt
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (userApprovedUpdate && !isReloadingForUpdate) {
+        isReloadingForUpdate = true;
+        window.location.reload();
+      }
+    });
+
+    window.addEventListener("load", () => {
+      navigator.serviceWorker
+        .register("./sw.js", { updateViaCache: "none" })
+        .then((reg) => {
+          swRegistration = reg;
+          if (reg.waiting && navigator.serviceWorker.controller) {
+            showUpdateBanner(reg.waiting, false);
+          }
+          if (reg.installing) {
+            trackInstallingWorker(reg.installing, false);
+          }
+          reg.addEventListener("updatefound", () => {
+            trackInstallingWorker(reg.installing, false);
+          });
+        })
+        .catch((err) => {
+          console.warn("Service worker registration skipped:", err);
+        });
+    });
+  }
+
+  if (el.btnUpdateApply) {
+    el.btnUpdateApply.addEventListener("click", () => {
+      const target = waitingWorker || (swRegistration && swRegistration.waiting);
+      userApprovedUpdate = true;
+      el.btnUpdateApply.disabled = true;
+      el.btnUpdateApply.textContent = "Updating…";
+      if (target) {
+        target.postMessage({ type: "SKIP_WAITING" });
+      } else {
+        window.location.reload();
+      }
+    });
+  }
+
+  if (el.btnUpdateDismiss) {
+    el.btnUpdateDismiss.addEventListener("click", () => {
+      updateBannerDismissed = true;
+      if (el.updateBanner) el.updateBanner.classList.add("hidden");
+      showToast("Update dismissed. Check Settings anytime to update.");
+    });
+  }
+
+  if (el.btnCheckUpdates) {
+    el.btnCheckUpdates.addEventListener("click", async () => {
+      updateBannerDismissed = false;
+      if (!("serviceWorker" in navigator)) {
+        showToast(`Offline updates not supported in this browser (${APP_VERSION}).`);
+        return;
+      }
+
+      if (waitingWorker || (swRegistration && swRegistration.waiting)) {
+        const w = waitingWorker || swRegistration.waiting;
+        showUpdateBanner(w, true);
+        closeModal(el.modalSettings);
+        showToast("Update available! Tap Update Now at the top.");
+        return;
+      }
+
+      const originalLabel = el.btnCheckUpdates.textContent;
+      el.btnCheckUpdates.disabled = true;
+      el.btnCheckUpdates.textContent = "Checking…";
+      setUpdateStatus("Checking for a newer version…");
+
+      try {
+        if (!swRegistration) {
+          swRegistration = await navigator.serviceWorker.getRegistration();
+        }
+        if (!swRegistration) {
+          swRegistration = await navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" });
+        }
+        await swRegistration.update();
+
+        if (swRegistration.waiting && navigator.serviceWorker.controller) {
+          showUpdateBanner(swRegistration.waiting, true);
+          closeModal(el.modalSettings);
+          showToast("Update available! Tap Update Now at the top.");
+        } else if (swRegistration.installing) {
+          setUpdateStatus("Downloading new version in the background…");
+          trackInstallingWorker(swRegistration.installing, true);
+          showToast("New version found! Banner will appear once ready.");
+        } else {
+          setUpdateStatus(`You are on the latest version (<strong>${APP_VERSION}</strong>).`);
+          showToast(`You're up to date (${APP_VERSION}).`);
+        }
+      } catch (err) {
+        console.warn("Manual update check failed:", err);
+        setUpdateStatus(`Could not check right now. Current version: <strong>${APP_VERSION}</strong>.`);
+        showToast("Could not check for updates (check connection).");
+      } finally {
+        el.btnCheckUpdates.disabled = false;
+        el.btnCheckUpdates.textContent = originalLabel;
+      }
+    });
+  }
+
+  // Capture PWA Install App prompt
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault();
     deferredInstallPrompt = e;
@@ -180,7 +314,7 @@
     showToast("Movie Night installed!");
   });
 
-  /* ================= THEMES & BACKGROUNDS (v11) ================= */
+  /* ================= THEMES & BACKGROUNDS ================= */
   const THEME_STORAGE_KEY = "movie_night_android_theme_v1";
   const THEMES = {
     dark: { label: "Classic Dark", color: "#11121a", particles: null },
@@ -264,7 +398,7 @@
     });
   }
 
-  initTheme();
+  try { initTheme(); } catch (err) { console.warn('Theme init error:', err); }
 
   /* ================= VOICE DICTATION (ALL TEXT INPUTS) ================= */
   const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -324,8 +458,7 @@
 
           if (btn.dataset.voiceAppend === "true") {
             const existing = inputEl.value.trim();
-            inputEl.value = existing ? `${existing}
-${transcript}` : transcript;
+            inputEl.value = existing ? `${existing}\n${transcript}` : transcript;
           } else {
             inputEl.value = transcript;
           }
@@ -360,7 +493,7 @@ ${transcript}` : transcript;
     });
   }
 
-  initVoiceInputs();
+  try { initVoiceInputs(); } catch (err) { console.warn('Voice init error:', err); }
 
   let toastTimer = null;
   function showToast(message) {

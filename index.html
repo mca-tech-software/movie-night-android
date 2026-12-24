@@ -3,10 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Movie Night (Android)</title>
+  <title>Movie Night</title>
 
-  <!-- Android Chrome PWA Support -->
+  <!-- Cross-Platform PWA Support (Android & iPad/iOS) -->
   <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Movie Night" />
   <meta id="meta-theme-color" name="theme-color" content="#11121a" />
   <script>
     (function () {
@@ -28,27 +31,39 @@
       } catch (_) {}
     })();
   </script>
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=11" />
-  <link rel="apple-touch-icon" href="icon-192.png?v=11" />
-  <link rel="manifest" href="manifest.json?v=11" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=12" />
+  <link rel="apple-touch-icon" href="icon-192.png?v=12" />
+  <link rel="manifest" href="manifest.json?v=12" />
 
-  <link rel="stylesheet" href="styles.css?v=11" />
+  <link rel="stylesheet" href="styles.css?v=12" />
   <!-- SheetJS for .xlsx / .xls spreadsheet imports -->
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body>
   <div id="bg-particles" class="bg-particles" aria-hidden="true"></div>
   <div class="app-shell">
-    <!-- Compact Phone Header -->
+    <!-- Manual Update Banner (shown only when a new version is waiting) -->
+    <div id="update-banner" class="update-banner hidden" role="status" aria-live="polite">
+      <div class="update-banner-text">
+        <strong>✨ Update Available</strong>
+        <span>A newer version of Movie Night is ready.</span>
+      </div>
+      <div class="update-banner-actions">
+        <button id="btn-update-apply" type="button" class="btn btn-primary btn-sm">Update Now</button>
+        <button id="btn-update-dismiss" type="button" class="btn btn-ghost btn-sm">Dismiss</button>
+      </div>
+    </div>
+
+    <!-- Compact App Header -->
     <header class="app-header">
       <div class="brand">
         <div class="brand-icon" aria-hidden="true">
-          <img src="icon-192.png?v=11" alt="" />
+          <img src="icon-192.png?v=12" alt="" />
         </div>
         <div class="brand-text">
           <div class="brand-title-row">
             <h1>Movie Night</h1>
-            <span class="version-pill" aria-label="Version 11">v11</span>
+            <span class="version-pill" aria-label="Version 12">v12</span>
           </div>
           <p class="subtitle">Tonight's feature &amp; show tracker</p>
         </div>
@@ -258,7 +273,7 @@
 
   </div>
 
-  <!-- Android Sticky Bottom Navigation Bar (4 thumb-friendly tabs) -->
+  <!-- Sticky Bottom Navigation Bar (4 thumb-friendly tabs) -->
   <nav class="bottom-nav" role="tablist" aria-label="Movie Night Sections">
     <button class="tab-btn active" data-tab="pick" role="tab" aria-selected="true" type="button">
       <span class="tab-icon" aria-hidden="true">🎲</span>
@@ -404,7 +419,7 @@
             <div class="dropzone-title">Choose a .TXT, .CSV, .XLSX, or .XLS file</div>
             <div class="dropzone-sub">Auto-detects Title, Category, Requires Filter, Platform, and optional List (Watch List / Extra Movies). Rows categorized as "Show" go to the Shows tab; duplicates are skipped.</div>
             <button id="btn-choose-import-file" type="button" class="btn btn-primary btn-sm" style="margin-top: 12px;">
-              📂 Browse Phone Files
+              📂 Browse Files
             </button>
           </div>
           <div class="template-row">
@@ -560,13 +575,21 @@
         <div class="settings-section">
           <div class="settings-section-title">Backup &amp; Restore</div>
           <p class="muted" style="margin: 0 0 12px; font-size: 0.84rem;">
-            Your movies, TV shows, categories, platforms, and theme are saved automatically on this phone. Export a JSON backup anytime to keep a spare copy.
+            Your movies, TV shows, categories, platforms, and theme are saved automatically on this device. Export a JSON backup anytime to keep a spare copy.
           </p>
           <div class="backup-actions">
             <button id="btn-export-json" type="button" class="btn btn-primary btn-full">⬇ Export JSON Backup</button>
             <button id="btn-choose-backup-file" type="button" class="btn btn-secondary btn-full">⬆ Restore JSON Backup File</button>
             <input id="input-restore-json" class="sr-file-input" type="file" />
           </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-section-title">App Updates</div>
+          <p id="update-status-text" class="muted" style="margin: 0 0 10px; font-size: 0.84rem;">
+            Current version: <strong>v12</strong>. Updates wait for your approval before installing.
+          </p>
+          <button id="btn-check-updates" type="button" class="btn btn-secondary btn-full">🔄 Check for Updates</button>
         </div>
       </div>
       <div class="modal-footer">
@@ -578,9 +601,9 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <!-- App Modules (flat in root folder for reliable GitHub Pages upload) -->
-  <script src="storage.js?v=11"></script>
-  <script src="importer.js?v=11"></script>
-  <script src="app.js?v=11"></script>
+  <!-- App Modules (flat in root folder) -->
+  <script src="storage.js?v=12"></script>
+  <script src="importer.js?v=12"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>
