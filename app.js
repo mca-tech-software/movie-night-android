@@ -16,6 +16,7 @@
   let pendingImportItems = [];
   let modalFilterValue = false;
   let modalListValue = "watchlist";
+  let modalDvdValue = false;
   let deferredInstallPrompt = null;
 
   const el = {
@@ -52,6 +53,7 @@
     resultListBadge: document.getElementById("result-list-badge"),
     resultCategory: document.getElementById("result-category"),
     resultPlatform: document.getElementById("result-platform"),
+    resultDvd: document.getElementById("result-dvd"),
     resultFilterToggle: document.getElementById("result-filter-toggle"),
     reelEmpty: document.getElementById("reel-empty"),
     btnRoll: document.getElementById("btn-roll"),
@@ -109,6 +111,7 @@
     movieListSegment: document.getElementById("movie-list-segment"),
     movieCategoryInput: document.getElementById("movie-category-input"),
     moviePlatformInput: document.getElementById("movie-platform-input"),
+    movieDvdSegment: document.getElementById("movie-dvd-segment"),
     movieFilterSegment: document.getElementById("movie-filter-segment"),
 
     modalImport: document.getElementById("modal-import"),
@@ -153,11 +156,14 @@
     btnChooseBackupFile: document.getElementById("btn-choose-backup-file"),
     inputRestoreJson: document.getElementById("input-restore-json"),
 
+    floatingScrollControls: document.getElementById("floating-scroll-controls"),
+    btnScrollTop: document.getElementById("btn-scroll-top"),
+    btnScrollBottom: document.getElementById("btn-scroll-bottom"),
     toast: document.getElementById("toast")
   };
 
   /* ================= MANUAL USER-APPROVED PWA UPDATES ================= */
-  const APP_VERSION = "v13";
+  const APP_VERSION = "v14";
   let swRegistration = null;
   let waitingWorker = null;
   let updateBannerDismissed = false;
@@ -416,6 +422,35 @@
     }
   }
 
+  const TITLE_SMALL_WORDS = new Set([
+    "a", "an", "and", "as", "at", "but", "by", "for", "in", "it",
+    "nor", "of", "on", "or", "so", "the", "to", "up", "yet"
+  ]);
+
+  function toSmartTitleCase(text) {
+    const words = String(text || "").trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return "";
+    return words.map((word, idx) => {
+      const isFirst = idx === 0;
+      const isLast = idx === words.length - 1;
+      const afterColon = idx > 0 && /[:\-–—]$/.test(words[idx - 1]);
+      const match = word.match(/^([^A-Za-z0-9]*)([A-Za-z0-9'’-]+)([^A-Za-z0-9]*)$/);
+      if (!match) return word;
+      const lead = match[1];
+      const core = match[2];
+      const trail = match[3];
+      // Preserve intentional all-caps acronyms (e.g., FBI, CIA, II, III, IV)
+      if (core.length >= 2 && core === core.toUpperCase() && /[A-Z]/.test(core)) {
+        return lead + core + trail;
+      }
+      const lowerCore = core.toLowerCase();
+      if (!isFirst && !isLast && !afterColon && TITLE_SMALL_WORDS.has(lowerCore)) {
+        return lead + lowerCore + trail;
+      }
+      return lead + lowerCore.charAt(0).toUpperCase() + lowerCore.slice(1) + trail;
+    }).join(" ");
+  }
+
   function initVoiceInputs() {
     if (!SpeechRecognitionAPI) {
       document.documentElement.classList.add("voice-unsupported");
@@ -451,10 +486,14 @@
         showToast("🎤 Listening… speak now");
 
         recognition.onresult = (event) => {
-          const transcript = event.results && event.results[0] && event.results[0][0]
+          const rawTranscript = event.results && event.results[0] && event.results[0][0]
             ? event.results[0][0].transcript.trim()
             : "";
-          if (!transcript) return;
+          if (!rawTranscript) return;
+
+          const transcript = btn.dataset.voiceTitlecase === "true"
+            ? toSmartTitleCase(rawTranscript)
+            : rawTranscript;
 
           if (btn.dataset.voiceAppend === "true") {
             const existing = inputEl.value.trim();
@@ -517,6 +556,19 @@
     renderAll();
   }
 
+  const DVD_FILTER_VALUE = "DVDs";
+
+  function isMovieOnDvd(movie) {
+    if (!movie) return false;
+    return Boolean(movie.onDvd) || /^dvds?$/i.test(String(movie.platform || "").trim());
+  }
+
+  function matchesPlatformFilter(movie, selectedPlat) {
+    if (!selectedPlat || selectedPlat === "ALL") return true;
+    if (selectedPlat === DVD_FILTER_VALUE) return isMovieOnDvd(movie);
+    return (movie.platform || "") === selectedPlat;
+  }
+
   function getMovieList(movie) {
     return MovieStorage.normalizeMovieList(movie && movie.list, movie && movie.category);
   }
@@ -532,7 +584,7 @@
       if (catLower === "show" || catLower === "shows") return false;
       if (getMovieList(m) !== pickList) return false;
       if (pickCategory !== "ALL" && m.category !== pickCategory) return false;
-      if (pickPlatform !== "ALL" && (m.platform || "") !== pickPlatform) return false;
+      if (!matchesPlatformFilter(m, pickPlatform)) return false;
       if (pickFilterMode === "requires-filter" && !m.requiresFilter) return false;
       if (pickFilterMode === "no-filter" && m.requiresFilter) return false;
       return true;
@@ -552,6 +604,7 @@
     renderLibrarySection();
     renderWatchedSection();
     renderShowsSection();
+    scheduleScrollArrowsUpdate();
   }
 
   function renderCategorySelects() {
@@ -571,14 +624,28 @@
     });
 
     const platforms = state.platforms || MovieStorage.DEFAULT_PLATFORMS;
-    const platFilterSelects = [el.pickPlatformFilter, el.libraryPlatformFilter, el.watchedPlatformFilter, el.showsPlatformFilter];
-    platFilterSelects.forEach((sel) => {
+    const moviePlatFilterSelects = [el.pickPlatformFilter, el.libraryPlatformFilter, el.watchedPlatformFilter];
+    const hasDvdInPlatforms = platforms.some((p) => /^dvds?$/i.test(p));
+    moviePlatFilterSelects.forEach((sel) => {
       const prev = sel === el.pickPlatformFilter ? pickPlatform : (sel.value || "ALL");
+      const platOptions = platforms
+        .filter((p) => !/^dvds?$/i.test(p))
+        .map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`)
+        .join("");
       sel.innerHTML = `<option value="ALL">All Platforms</option>` +
-        platforms.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("");
-      sel.value = (prev === "ALL" || platforms.includes(prev)) ? prev : "ALL";
+        platOptions +
+        `<option value="${DVD_FILTER_VALUE}">💿 DVDs</option>`;
+      const validValues = ["ALL", DVD_FILTER_VALUE, ...platforms.filter((p) => !/^dvds?$/i.test(p))];
+      sel.value = validValues.includes(prev) ? prev : "ALL";
       if (sel === el.pickPlatformFilter) pickPlatform = sel.value;
     });
+
+    if (el.showsPlatformFilter) {
+      const prevShowPlat = el.showsPlatformFilter.value || "ALL";
+      el.showsPlatformFilter.innerHTML = `<option value="ALL">All Platforms</option>` +
+        platforms.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("");
+      el.showsPlatformFilter.value = (prevShowPlat === "ALL" || platforms.includes(prevShowPlat)) ? prevShowPlat : "ALL";
+    }
 
     const platSingleSelects = [
       { sel: el.moviePlatformInput, emptyLabel: "Platform: Not Set" },
@@ -670,6 +737,9 @@
       el.resultPlatform.textContent = "";
       el.resultPlatform.classList.add("hidden");
     }
+    if (el.resultDvd) {
+      el.resultDvd.classList.toggle("hidden", !isMovieOnDvd(movie));
+    }
     if (movie.requiresFilter) {
       el.resultFilterToggle.className = "badge badge-filter-req badge-clickable";
       el.resultFilterToggle.textContent = "🛡️ Requires Filter";
@@ -704,7 +774,8 @@
       const sample = pool[Math.floor(Math.random() * pool.length)];
       el.reelFlashTitle.textContent = sample.title;
       const platPart = sample.platform ? ` • 📡 ${sample.platform}` : "";
-      el.reelFlashMeta.textContent = `${sample.category}${platPart} • ${sample.requiresFilter ? "🛡️ Requires Filter" : "✓ No Filter Needed"}`;
+      const dvdPart = isMovieOnDvd(sample) ? " • 💿 DVD" : "";
+      el.reelFlashMeta.textContent = `${sample.category}${platPart}${dvdPart} • ${sample.requiresFilter ? "🛡️ Requires Filter" : "✓ No Filter Needed"}`;
       step++;
 
       if (step < totalSteps) {
@@ -750,7 +821,7 @@
 
     const list = categoryMovies
       .filter((m) => !m.watched)
-      .filter((m) => (plat === "ALL" ? true : (m.platform || "") === plat))
+      .filter((m) => matchesPlatformFilter(m, plat))
       .filter((m) => (req === "all" ? true : req === "requires-filter" ? m.requiresFilter : !m.requiresFilter))
       .filter((m) => (!search ? true : m.title.toLowerCase().includes(search)))
       .sort((a, b) => a.title.localeCompare(b.title));
@@ -820,7 +891,7 @@
 
     const list = watchedInList
       .filter((m) => (cat === "ALL" ? true : m.category === cat))
-      .filter((m) => (plat === "ALL" ? true : (m.platform || "") === plat))
+      .filter((m) => matchesPlatformFilter(m, plat))
       .filter((m) => (!search ? true : m.title.toLowerCase().includes(search)))
       .sort((a, b) => (b.watchedAt || "").localeCompare(a.watchedAt || ""));
 
@@ -909,6 +980,7 @@
             ${isWatchedView && watchedListFilter === "ALL" ? `<span class="badge badge-list">${getMovieList(movie) === "extra" ? "🎞️ Extra" : "🍿 Watch List"}</span>` : ""}
             <span class="badge badge-category">${escapeHtml(movie.category)}</span>
             ${movie.platform ? `<span class="badge badge-platform">📡 ${escapeHtml(movie.platform)}</span>` : ""}
+            ${isMovieOnDvd(movie) ? `<span class="badge badge-dvd">💿 DVD</span>` : ""}
             ${filterBadge}
           </div>
         </div>
@@ -941,6 +1013,15 @@
     }
   }
 
+  function setModalDvdSegment(val) {
+    modalDvdValue = Boolean(val);
+    if (el.movieDvdSegment) {
+      el.movieDvdSegment.querySelectorAll(".seg-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.dvdValue === String(modalDvdValue));
+      });
+    }
+  }
+
   function openAddModal() {
     el.modalMovieTitle.textContent = "Add Movie";
     el.movieIdInput.value = "";
@@ -949,6 +1030,7 @@
     el.movieCategoryInput.value = defaultCat;
     el.moviePlatformInput.value = "";
     setModalListSegment(libraryListView);
+    setModalDvdSegment(false);
     setModalFilterSegment(false);
     openModal(el.modalMovie);
     setTimeout(() => el.movieTitleInput.focus(), 50);
@@ -963,6 +1045,7 @@
     el.movieCategoryInput.value = movie.category;
     el.moviePlatformInput.value = movie.platform || "";
     setModalListSegment(getMovieList(movie));
+    setModalDvdSegment(isMovieOnDvd(movie));
     setModalFilterSegment(movie.requiresFilter);
     openModal(el.modalMovie);
   }
@@ -1110,7 +1193,7 @@
             <td>${escapeHtml(item.title)}</td>
             <td>${listText}</td>
             <td>${escapeHtml(item.category)}</td>
-            <td>${item.platform ? escapeHtml(item.platform) : '<span class="muted">—</span>'}</td>
+            <td>${[item.platform ? escapeHtml(item.platform) : "", item.onDvd ? "💿 DVD" : ""].filter(Boolean).join(" + ") || '<span class="muted">—</span>'}</td>
             <td>${filterText}</td>
             <td>${statusText}</td>
           </tr>
@@ -1292,6 +1375,14 @@
     });
   }
 
+  if (el.movieDvdSegment) {
+    el.movieDvdSegment.addEventListener("click", (e) => {
+      const btn = e.target.closest(".seg-btn");
+      if (!btn) return;
+      setModalDvdSegment(btn.dataset.dvdValue === "true");
+    });
+  }
+
   el.movieFilterSegment.addEventListener("click", (e) => {
     const btn = e.target.closest(".seg-btn");
     if (!btn) return;
@@ -1339,6 +1430,7 @@
         movie.list = modalListValue;
         movie.category = category;
         movie.platform = platform;
+        movie.onDvd = modalDvdValue;
         movie.requiresFilter = modalFilterValue;
         movie.isSample = false;
       }
@@ -1354,6 +1446,7 @@
         list: modalListValue,
         category,
         platform,
+        onDvd: modalDvdValue,
         requiresFilter: modalFilterValue,
         watched: false,
         watchedAt: null,
@@ -1473,6 +1566,7 @@
           list: targetList,
           category: item.category,
           platform: item.platform || "",
+          onDvd: Boolean(item.onDvd),
           requiresFilter: item.requiresFilter,
           watched: false,
           watchedAt: null,
@@ -1744,6 +1838,54 @@
     saveAndRender();
     renderPlatformsModalList();
     showToast(`Removed "${plat}".`);
+  });
+
+  /* ================= FLOATING BOTTOM-RIGHT SCROLL ARROWS (v14) ================= */
+  let scrollArrowsRaf = null;
+
+  function updateFloatingScrollArrows() {
+    if (!el.floatingScrollControls) return;
+    const doc = document.documentElement;
+    const scrollHeight = Math.max(doc.scrollHeight, document.body ? document.body.scrollHeight : 0);
+    const viewportHeight = window.innerHeight || doc.clientHeight || 0;
+    const maxScroll = scrollHeight - viewportHeight;
+    const isScrollable = maxScroll > 220;
+
+    el.floatingScrollControls.classList.toggle("hidden", !isScrollable);
+    if (!isScrollable) return;
+
+    const currentY = window.scrollY || window.pageYOffset || 0;
+    if (el.btnScrollTop) el.btnScrollTop.disabled = currentY <= 24;
+    if (el.btnScrollBottom) el.btnScrollBottom.disabled = currentY >= maxScroll - 24;
+  }
+
+  function scheduleScrollArrowsUpdate() {
+    if (scrollArrowsRaf) cancelAnimationFrame(scrollArrowsRaf);
+    scrollArrowsRaf = requestAnimationFrame(() => {
+      scrollArrowsRaf = null;
+      updateFloatingScrollArrows();
+    });
+  }
+
+  if (el.btnScrollTop) {
+    el.btnScrollTop.addEventListener("click", () => {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  }
+
+  if (el.btnScrollBottom) {
+    el.btnScrollBottom.addEventListener("click", () => {
+      const maxY = Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0);
+      window.scrollTo({ top: maxY, behavior: "smooth" });
+    });
+  }
+
+  window.addEventListener("scroll", scheduleScrollArrowsUpdate, { passive: true });
+  window.addEventListener("resize", scheduleScrollArrowsUpdate, { passive: true });
+
+  // Also refresh scroll arrows whenever user switches tabs
+  el.tabBtns.forEach((btn) => {
+    btn.addEventListener("click", () => setTimeout(scheduleScrollArrowsUpdate, 60));
   });
 
   renderAll();

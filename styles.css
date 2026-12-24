@@ -1861,3 +1861,78 @@ html, body {
     padding-right: max(16px, calc((100vw - 860px) / 2));
   }
 }
+
+
+/* ================= v14: DVD BADGE & FLOATING SCROLL ARROWS ================= */
+.badge-dvd {
+  background: rgba(168, 85, 247, 0.16);
+  color: #d8b4fe;
+  border-color: rgba(168, 85, 247, 0.4);
+}
+
+:root[data-theme="light"] .badge-dvd,
+:root[data-theme="spring"] .badge-dvd {
+  background: rgba(126, 34, 206, 0.11);
+  color: #6b21a8;
+  border-color: rgba(126, 34, 206, 0.34);
+}
+
+.seg-btn.active[data-dvd-value="true"] {
+  background: rgba(168, 85, 247, 0.18);
+  border-color: #a855f7;
+  color: #e9d5ff;
+}
+
+:root[data-theme="light"] .seg-btn.active[data-dvd-value="true"],
+:root[data-theme="spring"] .seg-btn.active[data-dvd-value="true"] {
+  background: rgba(126, 34, 206, 0.12);
+  border-color: #7e22ce;
+  color: #6b21a8;
+}
+
+.seg-btn.active[data-dvd-value="false"] {
+  background: var(--gold-soft);
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+/* Floating Bottom-Right Scroll Arrows */
+.floating-scroll-controls {
+  position: fixed;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + 14px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 850;
+}
+
+.scroll-arrow-btn {
+  appearance: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  border: 1.5px solid var(--gold);
+  background: var(--bg-elevated);
+  color: var(--gold);
+  font-size: 0.92rem;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
+  opacity: 0.92;
+  transition: transform 0.12s ease, opacity 0.15s ease, background 0.15s ease;
+}
+
+.scroll-arrow-btn:active {
+  transform: scale(0.92);
+  opacity: 1;
+}
+
+.scroll-arrow-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}

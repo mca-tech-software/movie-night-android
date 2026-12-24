@@ -107,7 +107,21 @@ window.MovieImporter = (function () {
       const isShow = isShowCategory(category);
       const requiresFilter = parseFilterValue(row[colMap.filterIdx], defaultFilter);
       const rawPlatform = (row[colMap.platformIdx] || "").trim();
-      const platform = rawPlatform ? rawPlatform : (defaultPlatform || "");
+      let platform = "";
+      let onDvd = false;
+      const platSource = rawPlatform ? rawPlatform : (defaultPlatform || "");
+      if (platSource) {
+        const parts = platSource.split(/[;|]/).map((p) => p.trim()).filter(Boolean);
+        const streamingParts = [];
+        parts.forEach((p) => {
+          if (/^dvds?$/i.test(p)) {
+            onDvd = true;
+          } else {
+            streamingParts.push(p);
+          }
+        });
+        platform = streamingParts[0] || "";
+      }
       const rawList = colMap.listIdx < row.length ? row[colMap.listIdx] : "";
       const list = isShow ? "" : parseListValue(rawList, category, defaultList);
 
@@ -128,6 +142,7 @@ window.MovieImporter = (function () {
         list,
         requiresFilter,
         platform,
+        onDvd,
         isDuplicate
       });
     }

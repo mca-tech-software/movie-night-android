@@ -22,16 +22,16 @@ window.MovieStorage = (function () {
 
   function getStarterMovies() {
     return [
-      { id: createId("mv"), title: "Rear Window", category: "Classic", platform: "", list: "watchlist", requiresFilter: false, watched: false, watchedAt: null, isSample: true },
-      { id: createId("mv"), title: "Casablanca", category: "Classic", platform: "", list: "watchlist", requiresFilter: false, watched: false, watchedAt: null, isSample: true },
-      { id: createId("mv"), title: "The Princess Bride", category: "Comedy", platform: "", list: "watchlist", requiresFilter: false, watched: false, watchedAt: null, isSample: true },
-      { id: createId("mv"), title: "Arsenic and Old Lace", category: "Comedy", platform: "", list: "watchlist", requiresFilter: false, watched: false, watchedAt: null, isSample: true },
-      { id: createId("mv"), title: "Mission: Impossible - Dead Reckoning", category: "Action", platform: "Prime Video", list: "watchlist", requiresFilter: true, watched: false, watchedAt: null, isSample: true },
-      { id: createId("mv"), title: "Top Gun: Maverick", category: "Action", platform: "Paramount+", list: "watchlist", requiresFilter: true, watched: false, watchedAt: null, isSample: true },
-      { id: createId("mv"), title: "12 Angry Men", category: "Drama", platform: "", list: "watchlist", requiresFilter: false, watched: false, watchedAt: null, isSample: true },
-      { id: createId("mv"), title: "Hidden Figures", category: "Drama", platform: "", list: "watchlist", requiresFilter: false, watched: false, watchedAt: null, isSample: true },
-      { id: createId("mv"), title: "It's a Wonderful Life", category: "Christmas Movies", platform: "Prime Video", list: "watchlist", requiresFilter: false, watched: false, watchedAt: null, isSample: true },
-      { id: createId("mv"), title: "White Christmas", category: "Christmas Movies", platform: "", list: "watchlist", requiresFilter: false, watched: false, watchedAt: null, isSample: true }
+      { id: createId("mv"), title: "Rear Window", category: "Classic", platform: "", onDvd: false, list: "watchlist", requiresFilter: false, watched: false, watchedAt: null, isSample: true },
+      { id: createId("mv"), title: "Casablanca", category: "Classic", platform: "", onDvd: false, list: "watchlist", requiresFilter: false, watched: false, watchedAt: null, isSample: true },
+      { id: createId("mv"), title: "The Princess Bride", category: "Comedy", platform: "", onDvd: false, list: "watchlist", requiresFilter: false, watched: false, watchedAt: null, isSample: true },
+      { id: createId("mv"), title: "Arsenic and Old Lace", category: "Comedy", platform: "", onDvd: false, list: "watchlist", requiresFilter: false, watched: false, watchedAt: null, isSample: true },
+      { id: createId("mv"), title: "Mission: Impossible - Dead Reckoning", category: "Action", platform: "Prime Video", onDvd: false, list: "watchlist", requiresFilter: true, watched: false, watchedAt: null, isSample: true },
+      { id: createId("mv"), title: "Top Gun: Maverick", category: "Action", platform: "Paramount+", onDvd: false, list: "watchlist", requiresFilter: true, watched: false, watchedAt: null, isSample: true },
+      { id: createId("mv"), title: "12 Angry Men", category: "Drama", platform: "", onDvd: false, list: "watchlist", requiresFilter: false, watched: false, watchedAt: null, isSample: true },
+      { id: createId("mv"), title: "Hidden Figures", category: "Drama", platform: "", onDvd: false, list: "watchlist", requiresFilter: false, watched: false, watchedAt: null, isSample: true },
+      { id: createId("mv"), title: "It's a Wonderful Life", category: "Christmas Movies", platform: "Prime Video", onDvd: false, list: "watchlist", requiresFilter: false, watched: false, watchedAt: null, isSample: true },
+      { id: createId("mv"), title: "White Christmas", category: "Christmas Movies", platform: "", onDvd: false, list: "watchlist", requiresFilter: false, watched: false, watchedAt: null, isSample: true }
     ];
   }
 
@@ -55,13 +55,19 @@ window.MovieStorage = (function () {
           .map((m) => {
             const cat = String(m.category || categories[0] || "Classic").trim();
             if (!categories.includes(cat)) categories.push(cat);
-            const platform = String(m.platform || "").trim();
+            let platform = String(m.platform || "").trim();
+            let onDvd = Boolean(m.onDvd);
+            if (/^dvds?$/i.test(platform)) {
+              onDvd = true;
+              platform = "";
+            }
             if (platform && !platforms.includes(platform)) platforms.push(platform);
             return {
               id: m.id || createId("mv"),
               title: String(m.title).trim(),
               category: cat,
               platform,
+              onDvd,
               list: normalizeMovieList(m.list, cat),
               requiresFilter: Boolean(m.requiresFilter),
               watched: Boolean(m.watched),
@@ -153,7 +159,7 @@ window.MovieStorage = (function () {
   function exportJson(state, activeTheme) {
     const payload = {
       app: "Movie Night",
-      version: 13,
+      version: 14,
       theme: activeTheme || "dark",
       exportedAt: new Date().toISOString(),
       categories: state.categories,

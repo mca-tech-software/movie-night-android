@@ -31,11 +31,11 @@
       } catch (_) {}
     })();
   </script>
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=13" />
-  <link rel="apple-touch-icon" href="icon-192.png?v=13" />
-  <link rel="manifest" href="manifest.json?v=13" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=14" />
+  <link rel="apple-touch-icon" href="icon-192.png?v=14" />
+  <link rel="manifest" href="manifest.json?v=14" />
 
-  <link rel="stylesheet" href="styles.css?v=13" />
+  <link rel="stylesheet" href="styles.css?v=14" />
   <!-- SheetJS for .xlsx / .xls spreadsheet imports -->
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -58,12 +58,12 @@
     <header class="app-header">
       <div class="brand">
         <div class="brand-icon" aria-hidden="true">
-          <img src="icon-192.png?v=13" alt="" />
+          <img src="icon-192.png?v=14" alt="" />
         </div>
         <div class="brand-text">
           <div class="brand-title-row">
             <h1>Movie Night</h1>
-            <span class="version-pill" aria-label="Version 13">v13</span>
+            <span class="version-pill" aria-label="Version 14">v14</span>
           </div>
           <p class="subtitle">Tonight's feature &amp; show tracker</p>
         </div>
@@ -138,6 +138,7 @@
                 <span id="result-list-badge" class="badge badge-list"></span>
                 <span id="result-category" class="badge badge-category"></span>
                 <span id="result-platform" class="badge badge-platform hidden"></span>
+                <span id="result-dvd" class="badge badge-dvd hidden">💿 DVD</span>
                 <button id="result-filter-toggle" class="badge badge-clickable" type="button" title="Tap to toggle filter requirement"></button>
               </div>
               <div class="result-actions">
@@ -249,7 +250,7 @@
         <div class="card shows-toolbar">
           <form id="form-quick-add-show" class="shows-add-stack">
             <div class="shows-add-form">
-              <div class="voice-field-wrap"><input id="quick-show-name" class="input" type="text" placeholder="Add a TV show by name…" autocomplete="off" required /><button type="button" class="voice-btn" data-voice-target="quick-show-name" aria-label="Voice input TV show name" title="Voice input">🎤</button></div>
+              <div class="voice-field-wrap"><input id="quick-show-name" class="input" type="text" placeholder="Add a TV show by name…" autocomplete="off" required /><button type="button" class="voice-btn" data-voice-target="quick-show-name" data-voice-titlecase="true" aria-label="Voice input TV show name" title="Voice input">🎤</button></div>
               <button type="submit" class="btn btn-primary">➕ Add</button>
             </div>
             <select id="quick-show-platform" class="select" aria-label="Streaming platform for new show"></select>
@@ -304,7 +305,7 @@
         <input type="hidden" id="movie-id-input" />
         <label class="field">
           <span>Movie Title</span>
-          <div class="voice-field-wrap"><input id="movie-title-input" class="input" type="text" required placeholder="e.g., Rear Window" autocomplete="off" /><button type="button" class="voice-btn" data-voice-target="movie-title-input" aria-label="Voice input movie title" title="Voice input">🎤</button></div>
+          <div class="voice-field-wrap"><input id="movie-title-input" class="input" type="text" required placeholder="e.g., Rear Window" autocomplete="off" /><button type="button" class="voice-btn" data-voice-target="movie-title-input" data-voice-titlecase="true" aria-label="Voice input movie title" title="Voice input">🎤</button></div>
         </label>
         <div class="field">
           <span>Movie List</span>
@@ -321,6 +322,13 @@
           <span>Streaming Platform</span>
           <select id="movie-platform-input" class="select"></select>
         </label>
+        <div class="field">
+          <span>💿 Own on DVD</span>
+          <div class="segmented-control" id="movie-dvd-segment">
+            <button type="button" class="seg-btn active" data-dvd-value="false">No</button>
+            <button type="button" class="seg-btn" data-dvd-value="true">💿 Yes, Own on DVD</button>
+          </div>
+        </div>
         <div class="field">
           <span>Content Filter Requirement</span>
           <div class="segmented-control" id="movie-filter-segment">
@@ -347,7 +355,7 @@
         <input type="hidden" id="show-id-input" />
         <label class="field">
           <span>Show Name</span>
-          <div class="voice-field-wrap"><input id="show-title-input" class="input" type="text" required autocomplete="off" /><button type="button" class="voice-btn" data-voice-target="show-title-input" aria-label="Voice input show title" title="Voice input">🎤</button></div>
+          <div class="voice-field-wrap"><input id="show-title-input" class="input" type="text" required autocomplete="off" /><button type="button" class="voice-btn" data-voice-target="show-title-input" data-voice-titlecase="true" aria-label="Voice input show title" title="Voice input">🎤</button></div>
         </label>
         <label class="field">
           <span>Streaming Platform</span>
@@ -587,7 +595,7 @@
         <div class="settings-section">
           <div class="settings-section-title">App Updates</div>
           <p id="update-status-text" class="muted" style="margin: 0 0 10px; font-size: 0.84rem;">
-            Current version: <strong>v13</strong>. Updates wait for your approval before installing.
+            Current version: <strong>v14</strong>. Updates wait for your approval before installing.
           </p>
           <button id="btn-check-updates" type="button" class="btn btn-secondary btn-full">🔄 Check for Updates</button>
         </div>
@@ -598,12 +606,18 @@
     </div>
   </div>
 
+  <!-- Floating Bottom-Right Scroll Arrows -->
+  <div id="floating-scroll-controls" class="floating-scroll-controls hidden" aria-label="Quick page scroll">
+    <button id="btn-scroll-top" type="button" class="scroll-arrow-btn" aria-label="Scroll to top" title="Scroll to top">▲</button>
+    <button id="btn-scroll-bottom" type="button" class="scroll-arrow-btn" aria-label="Scroll to bottom" title="Scroll to bottom">▼</button>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <!-- App Modules (flat in root folder) -->
-  <script src="storage.js?v=13"></script>
-  <script src="importer.js?v=13"></script>
-  <script src="app.js?v=13"></script>
+  <script src="storage.js?v=14"></script>
+  <script src="importer.js?v=14"></script>
+  <script src="app.js?v=14"></script>
 </body>
 </html>
