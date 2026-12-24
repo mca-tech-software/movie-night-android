@@ -17,6 +17,8 @@
   let modalFilterValue = false;
   let modalListValue = "watchlist";
   let modalDvdValue = false;
+  let activeCatAction = null; // { mode: "rename" | "move" | "remove", cat: string }
+  let activePlatAction = null; // { mode: "rename", plat: string }
   let deferredInstallPrompt = null;
 
   const el = {
@@ -86,21 +88,24 @@
     watchedList: document.getElementById("watched-list"),
     watchedEmpty: document.getElementById("watched-empty"),
 
-    formQuickAddShow: document.getElementById("form-quick-add-show"),
-    quickShowName: document.getElementById("quick-show-name"),
-    quickShowPlatform: document.getElementById("quick-show-platform"),
+    showsCountPill: document.getElementById("shows-count-pill"),
+    btnOpenAddShow: document.getElementById("btn-open-add-show"),
     showsPlatformFilter: document.getElementById("shows-platform-filter"),
     showsSearch: document.getElementById("shows-search"),
     showsList: document.getElementById("shows-list"),
     showsEmpty: document.getElementById("shows-empty"),
 
     modalShow: document.getElementById("modal-show"),
+    modalShowTitle: document.getElementById("modal-show-title"),
     formEditShow: document.getElementById("form-edit-show"),
     showIdInput: document.getElementById("show-id-input"),
     showTitleInput: document.getElementById("show-title-input"),
+    showDuplicateAlert: document.getElementById("show-duplicate-alert"),
+    showDuplicateMsg: document.getElementById("show-duplicate-msg"),
     showPlatformInput: document.getElementById("show-platform-input"),
     showSeasonInput: document.getElementById("show-season-input"),
     showEpisodeInput: document.getElementById("show-episode-input"),
+    btnSaveShow: document.getElementById("btn-save-show"),
     btnDeleteShow: document.getElementById("btn-delete-show"),
 
     modalMovie: document.getElementById("modal-movie"),
@@ -108,6 +113,10 @@
     formMovie: document.getElementById("form-movie"),
     movieIdInput: document.getElementById("movie-id-input"),
     movieTitleInput: document.getElementById("movie-title-input"),
+    movieDuplicateAlert: document.getElementById("movie-duplicate-alert"),
+    movieDuplicateMsg: document.getElementById("movie-duplicate-msg"),
+    btnDupRename: document.getElementById("btn-dup-rename"),
+    btnDupSuggest: document.getElementById("btn-dup-suggest"),
     movieListSegment: document.getElementById("movie-list-segment"),
     movieCategoryInput: document.getElementById("movie-category-input"),
     moviePlatformInput: document.getElementById("movie-platform-input"),
@@ -163,7 +172,7 @@
   };
 
   /* ================= MANUAL USER-APPROVED PWA UPDATES ================= */
-  const APP_VERSION = "v14";
+  const APP_VERSION = "v15";
   let swRegistration = null;
   let waitingWorker = null;
   let updateBannerDismissed = false;
@@ -556,6 +565,17 @@
     renderAll();
   }
 
+  function matchesTitleSearch(title, rawQuery) {
+    const q = String(rawQuery || "").trim().toLowerCase();
+    if (!q) return true;
+    const rawTitle = String(title || "").toLowerCase();
+    const cleanTitle = rawTitle.replace(/[^a-z0-9\s]/g, " ");
+    const compactTitle = rawTitle.replace(/[^a-z0-9]/g, "");
+    const tokens = q.replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(Boolean);
+    if (!tokens.length) return rawTitle.includes(q);
+    return tokens.every((tok) => cleanTitle.includes(tok) || compactTitle.includes(tok));
+  }
+
   const DVD_FILTER_VALUE = "DVDs";
 
   function isMovieOnDvd(movie) {
@@ -649,8 +669,7 @@
 
     const platSingleSelects = [
       { sel: el.moviePlatformInput, emptyLabel: "Platform: Not Set" },
-      { sel: el.showPlatformInput, emptyLabel: "Platform: Not Set" },
-      { sel: el.quickShowPlatform, emptyLabel: "Streaming Platform (optional)" },
+      { sel: el.showPlatformInput, emptyLabel: "Streaming Platform (optional)" },
       { sel: el.importDefaultPlatform, emptyLabel: "None / Not Set" }
     ];
     platSingleSelects.forEach(({ sel, emptyLabel }) => {
@@ -807,12 +826,16 @@
       });
     }
 
-    const search = el.librarySearch.value.trim().toLowerCase();
+    const search = el.librarySearch.value.trim();
+    const isSearching = Boolean(search);
     const cat = el.libraryCatFilter.value || "ALL";
     const req = el.libraryReqFilter.value || "all";
     const plat = el.libraryPlatformFilter.value || "ALL";
 
-    const listMovies = state.movies.filter((m) => getMovieList(m) === libraryListView);
+    // When searching, search across BOTH Watch List and Extra Movies automatically
+    const listMovies = isSearching
+      ? state.movies
+      : state.movies.filter((m) => getMovieList(m) === libraryListView);
     const categoryMovies = listMovies.filter((m) => (cat === "ALL" ? true : m.category === cat));
     const totalInCat = categoryMovies.length;
     const watchedInCat = categoryMovies.filter((m) => m.watched).length;
@@ -823,17 +846,19 @@
       .filter((m) => !m.watched)
       .filter((m) => matchesPlatformFilter(m, plat))
       .filter((m) => (req === "all" ? true : req === "requires-filter" ? m.requiresFilter : !m.requiresFilter))
-      .filter((m) => (!search ? true : m.title.toLowerCase().includes(search)))
+      .filter((m) => matchesTitleSearch(m.title, search))
       .sort((a, b) => a.title.localeCompare(b.title));
 
     if (el.libraryCategoryStats) {
-      const listName = formatListLabel(libraryListView);
+      const listName = isSearching ? "Watch List & Extra Movies" : formatListLabel(libraryListView);
       const scopeLabel = cat === "ALL" ? `${listName} • All Categories` : `${listName} • ${cat}`;
       const movieWord = totalInCat === 1 ? "movie" : "movies";
-      const extraFilterActive = Boolean(search || plat !== "ALL" || req !== "all");
-      const filterNote = extraFilterActive
-        ? `<div class="library-stats-note">Showing ${list.length} of ${unwatchedInCat} unwatched with active filters</div>`
-        : "";
+      const extraFilterActive = Boolean(isSearching || plat !== "ALL" || req !== "all");
+      const filterNote = isSearching
+        ? `<div class="library-stats-note">Found ${list.length} unwatched match${list.length === 1 ? "" : "es"} across Watch List &amp; Extra Movies</div>`
+        : (extraFilterActive
+          ? `<div class="library-stats-note">Showing ${list.length} of ${unwatchedInCat} unwatched with active filters</div>`
+          : "");
       el.libraryCategoryStats.innerHTML = `
         <div class="library-stats-top">
           <span class="library-stats-title">${escapeHtml(scopeLabel)}</span>
@@ -851,7 +876,7 @@
     }
 
     el.libraryEmpty.classList.toggle("hidden", list.length > 0);
-    el.libraryList.innerHTML = list.map((m) => renderMovieCard(m, false)).join("");
+    el.libraryList.innerHTML = list.map((m) => renderMovieCard(m, false, isSearching)).join("");
   }
 
   function renderWatchedSection() {
@@ -861,7 +886,7 @@
       });
     }
 
-    const search = el.watchedSearch.value.trim().toLowerCase();
+    const search = el.watchedSearch.value.trim();
     const cat = el.watchedCatFilter.value || "ALL";
     const plat = el.watchedPlatformFilter.value || "ALL";
 
@@ -892,7 +917,7 @@
     const list = watchedInList
       .filter((m) => (cat === "ALL" ? true : m.category === cat))
       .filter((m) => matchesPlatformFilter(m, plat))
-      .filter((m) => (!search ? true : m.title.toLowerCase().includes(search)))
+      .filter((m) => matchesTitleSearch(m.title, search))
       .sort((a, b) => (b.watchedAt || "").localeCompare(a.watchedAt || ""));
 
     el.watchedEmpty.classList.toggle("hidden", list.length > 0);
@@ -903,13 +928,22 @@
   /* ================= SHOWS ================= */
   function renderShowsSection() {
     const shows = Array.isArray(state.shows) ? state.shows : [];
-    const search = el.showsSearch.value.trim().toLowerCase();
+    const search = el.showsSearch.value.trim();
     const plat = el.showsPlatformFilter.value || "ALL";
 
     const list = shows
       .filter((s) => (plat === "ALL" ? true : (s.platform || "") === plat))
-      .filter((s) => (!search ? true : s.title.toLowerCase().includes(search)))
+      .filter((s) => matchesTitleSearch(s.title, search))
       .sort((a, b) => a.title.localeCompare(b.title));
+
+    if (el.showsCountPill) {
+      const total = shows.length;
+      const word = total === 1 ? "show" : "shows";
+      const isFiltered = Boolean(search || plat !== "ALL");
+      el.showsCountPill.textContent = isFiltered
+        ? `${list.length} of ${total} ${word}`
+        : `${total} ${word}`;
+    }
 
     el.showsEmpty.classList.toggle("hidden", list.length > 0);
     el.showsList.innerHTML = list
@@ -945,9 +979,33 @@
       .join("");
   }
 
+  function hideShowDuplicateAlert() {
+    if (el.showDuplicateAlert) {
+      el.showDuplicateAlert.classList.add("hidden");
+    }
+  }
+
+  function openAddShowModal() {
+    hideShowDuplicateAlert();
+    if (el.modalShowTitle) el.modalShowTitle.textContent = "Add Show";
+    if (el.btnSaveShow) el.btnSaveShow.textContent = "Add Show";
+    if (el.btnDeleteShow) el.btnDeleteShow.classList.add("hidden");
+    el.showIdInput.value = "";
+    el.showTitleInput.value = "";
+    el.showPlatformInput.value = "";
+    el.showSeasonInput.value = 1;
+    el.showEpisodeInput.value = 1;
+    openModal(el.modalShow);
+    setTimeout(() => el.showTitleInput.focus(), 50);
+  }
+
   function openEditShowModal(id) {
     const show = (state.shows || []).find((s) => s.id === id);
     if (!show) return;
+    hideShowDuplicateAlert();
+    if (el.modalShowTitle) el.modalShowTitle.textContent = "Edit Show";
+    if (el.btnSaveShow) el.btnSaveShow.textContent = "Save Show";
+    if (el.btnDeleteShow) el.btnDeleteShow.classList.remove("hidden");
     el.showIdInput.value = show.id;
     el.showTitleInput.value = show.title;
     el.showPlatformInput.value = show.platform || "";
@@ -956,7 +1014,7 @@
     openModal(el.modalShow);
   }
 
-  function renderMovieCard(movie, isWatchedView) {
+  function renderMovieCard(movie, isWatchedView, showListBadge) {
     const filterBadge = movie.requiresFilter
       ? `<button class="badge badge-filter-req badge-clickable" data-action="toggle-filter" data-id="${movie.id}" type="button" title="Tap to toggle filter status">🛡️ Requires Filter</button>`
       : `<button class="badge badge-filter-none badge-clickable" data-action="toggle-filter" data-id="${movie.id}" type="button" title="Tap to toggle filter status">✓ No Filter Needed</button>`;
@@ -977,7 +1035,7 @@
         <div>
           <h3 class="movie-card-title">${escapeHtml(movie.title)}</h3>
           <div class="movie-card-badges">
-            ${isWatchedView && watchedListFilter === "ALL" ? `<span class="badge badge-list">${getMovieList(movie) === "extra" ? "🎞️ Extra" : "🍿 Watch List"}</span>` : ""}
+            ${(showListBadge || (isWatchedView && watchedListFilter === "ALL")) ? `<span class="badge badge-list">${getMovieList(movie) === "extra" ? "🎞️ Extra" : "🍿 Watch List"}</span>` : ""}
             <span class="badge badge-category">${escapeHtml(movie.category)}</span>
             ${movie.platform ? `<span class="badge badge-platform">📡 ${escapeHtml(movie.platform)}</span>` : ""}
             ${isMovieOnDvd(movie) ? `<span class="badge badge-dvd">💿 DVD</span>` : ""}
@@ -1022,7 +1080,45 @@
     }
   }
 
+  function hideDuplicateAlert() {
+    if (el.movieDuplicateAlert) {
+      el.movieDuplicateAlert.classList.add("hidden");
+    }
+  }
+
+  function findDuplicateMovie(title, excludeId) {
+    const norm = String(title || "").trim().toLowerCase();
+    if (!norm) return null;
+    return state.movies.find((m) => m.id !== excludeId && m.title.trim().toLowerCase() === norm) || null;
+  }
+
+  function suggestUniqueMovieTitle(baseTitle, excludeId) {
+    const cleanBase = String(baseTitle || "").trim().replace(/\s*\(\d+\)$/, "");
+    let n = 2;
+    while (n < 100) {
+      const candidate = `${cleanBase} (${n})`;
+      if (!findDuplicateMovie(candidate, excludeId)) return candidate;
+      n++;
+    }
+    return `${cleanBase} (Copy)`;
+  }
+
+  function showDuplicateAlert(existingMovie, attemptedTitle, excludeId) {
+    if (!el.movieDuplicateAlert || !el.movieDuplicateMsg) return;
+    const listLabel = formatListLabel(getMovieList(existingMovie));
+    const statusLabel = existingMovie.watched ? "Watched" : "Unwatched";
+    const suggested = suggestUniqueMovieTitle(attemptedTitle, excludeId);
+    el.movieDuplicateMsg.innerHTML =
+      `<strong>"${escapeHtml(existingMovie.title)}"</strong> already exists in <strong>${escapeHtml(listLabel)}</strong> (${escapeHtml(existingMovie.category)} • ${statusLabel}). Please rename it to save a separate entry.`;
+    if (el.btnDupSuggest) {
+      el.btnDupSuggest.textContent = `Use "${suggested}"`;
+      el.btnDupSuggest.dataset.suggestedTitle = suggested;
+    }
+    el.movieDuplicateAlert.classList.remove("hidden");
+  }
+
   function openAddModal() {
+    hideDuplicateAlert();
     el.modalMovieTitle.textContent = "Add Movie";
     el.movieIdInput.value = "";
     el.movieTitleInput.value = "";
@@ -1039,6 +1135,7 @@
   function openEditModal(id) {
     const movie = state.movies.find((m) => m.id === id);
     if (!movie) return;
+    hideDuplicateAlert();
     el.modalMovieTitle.textContent = "Edit Movie";
     el.movieIdInput.value = movie.id;
     el.movieTitleInput.value = movie.title;
@@ -1052,37 +1149,126 @@
 
   function renderCategoriesModalList() {
     el.categoriesManageList.innerHTML = state.categories
-      .map((cat) => {
+      .map((cat, idx) => {
         const count = state.movies.filter((m) => m.category === cat).length;
         const canDelete = state.categories.length > 1;
+        const isActionOpen = activeCatAction && activeCatAction.cat === cat;
+        const otherCats = state.categories.filter((c) => c !== cat);
+
+        let inlinePanel = "";
+        if (isActionOpen && activeCatAction.mode === "rename") {
+          const inputId = `cat-rename-input-${idx}`;
+          inlinePanel = `
+            <div class="manage-inline-panel">
+              <p class="manage-inline-hint">Rename <strong>${escapeHtml(cat)}</strong> across all movies:</p>
+              <div class="manage-inline-row">
+                <div class="voice-field-wrap">
+                  <input id="${inputId}" class="input cat-rename-input" type="text" value="${escapeHtml(cat)}" autocomplete="off" />
+                  <button type="button" class="voice-btn" data-voice-target="${inputId}" aria-label="Voice input new category name" title="Voice input">🎤</button>
+                </div>
+              </div>
+              <div class="manage-inline-btns">
+                <button class="btn btn-ghost btn-sm" data-cat-cancel="1" type="button">Cancel</button>
+                <button class="btn btn-primary btn-sm" data-cat-save-rename="${escapeHtml(cat)}" type="button">Save Name</button>
+              </div>
+            </div>
+          `;
+        } else if (isActionOpen && (activeCatAction.mode === "move" || activeCatAction.mode === "remove")) {
+          const isRemove = activeCatAction.mode === "remove";
+          const newInputId = `cat-new-dest-${idx}`;
+          const destOptions = [
+            ...otherCats.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`),
+            `<option value="__NEW__">➕ Create a new category…</option>`
+          ].join("");
+          const defaultNewVisible = otherCats.length === 0 ? "" : " hidden";
+          inlinePanel = `
+            <div class="manage-inline-panel">
+              <p class="manage-inline-hint">
+                ${isRemove
+                  ? `Move <strong>${count}</strong> movie${count === 1 ? "" : "s"} out of <strong>${escapeHtml(cat)}</strong> before removing it:`
+                  : `Move all <strong>${count}</strong> movie${count === 1 ? "" : "s"} from <strong>${escapeHtml(cat)}</strong> into:`}
+              </p>
+              <div class="manage-inline-row">
+                <select class="select cat-dest-select" aria-label="Destination category">${destOptions}</select>
+              </div>
+              <div class="manage-inline-row cat-new-dest-wrap${defaultNewVisible}">
+                <div class="voice-field-wrap">
+                  <input id="${newInputId}" class="input cat-new-dest-input" type="text" placeholder="Enter new category name…" autocomplete="off" />
+                  <button type="button" class="voice-btn" data-voice-target="${newInputId}" aria-label="Voice input new category name" title="Voice input">🎤</button>
+                </div>
+              </div>
+              <div class="manage-inline-btns">
+                <button class="btn btn-ghost btn-sm" data-cat-cancel="1" type="button">Cancel</button>
+                <button class="btn ${isRemove ? "btn-danger" : "btn-primary"} btn-sm" data-cat-confirm-move="${escapeHtml(cat)}" data-remove-after="${isRemove ? "true" : "false"}" type="button">
+                  ${isRemove ? `Move ${count} &amp; Remove` : `Move ${count} Movie${count === 1 ? "" : "s"}`}
+                </button>
+              </div>
+            </div>
+          `;
+        }
+
         return `
           <li class="category-item">
-            <div>
-              <strong>${escapeHtml(cat)}</strong>
-              <span class="muted"> (${count})</span>
+            <div class="category-item-main">
+              <div class="category-item-label">
+                <strong>${escapeHtml(cat)}</strong>
+                <span class="muted"> (${count})</span>
+              </div>
+              <div class="category-item-actions">
+                <button class="btn btn-ghost btn-sm" data-rename-cat="${escapeHtml(cat)}" type="button" title="Rename category">✏️ Rename</button>
+                ${count > 0 ? `<button class="btn btn-ghost btn-sm" data-move-cat="${escapeHtml(cat)}" type="button" title="Move movies to another category">📦 Move</button>` : ""}
+                ${canDelete ? `<button class="btn btn-ghost btn-sm" data-del-cat="${escapeHtml(cat)}" type="button">Remove</button>` : ""}
+              </div>
             </div>
-            ${canDelete ? `<button class="btn btn-ghost btn-sm" data-del-cat="${escapeHtml(cat)}" type="button">Remove</button>` : ""}
+            ${inlinePanel}
           </li>
         `;
       })
       .join("");
   }
 
-
   function renderPlatformsModalList() {
     const platforms = state.platforms || MovieStorage.DEFAULT_PLATFORMS;
     el.platformsManageList.innerHTML = platforms
-      .map((plat) => {
+      .map((plat, idx) => {
         const mCount = state.movies.filter((m) => (m.platform || "") === plat).length;
         const sCount = (state.shows || []).filter((s) => (s.platform || "") === plat).length;
         const total = mCount + sCount;
+        const isRenaming = activePlatAction && activePlatAction.mode === "rename" && activePlatAction.plat === plat;
+
+        let inlinePanel = "";
+        if (isRenaming) {
+          const inputId = `plat-rename-input-${idx}`;
+          inlinePanel = `
+            <div class="manage-inline-panel">
+              <p class="manage-inline-hint">Rename <strong>${escapeHtml(plat)}</strong> across all movies &amp; shows:</p>
+              <div class="manage-inline-row">
+                <div class="voice-field-wrap">
+                  <input id="${inputId}" class="input plat-rename-input" type="text" value="${escapeHtml(plat)}" autocomplete="off" />
+                  <button type="button" class="voice-btn" data-voice-target="${inputId}" aria-label="Voice input new platform name" title="Voice input">🎤</button>
+                </div>
+              </div>
+              <div class="manage-inline-btns">
+                <button class="btn btn-ghost btn-sm" data-plat-cancel="1" type="button">Cancel</button>
+                <button class="btn btn-primary btn-sm" data-plat-save-rename="${escapeHtml(plat)}" type="button">Save Name</button>
+              </div>
+            </div>
+          `;
+        }
+
         return `
           <li class="category-item">
-            <div>
-              <strong>${escapeHtml(plat)}</strong>
-              <span class="muted"> (${total})</span>
+            <div class="category-item-main">
+              <div class="category-item-label">
+                <strong>${escapeHtml(plat)}</strong>
+                <span class="muted"> (${total})</span>
+              </div>
+              <div class="category-item-actions">
+                <button class="btn btn-ghost btn-sm" data-rename-plat="${escapeHtml(plat)}" type="button" title="Rename platform">✏️ Rename</button>
+                <button class="btn btn-ghost btn-sm" data-del-plat="${escapeHtml(plat)}" type="button">Remove</button>
+              </div>
             </div>
-            <button class="btn btn-ghost btn-sm" data-del-plat="${escapeHtml(plat)}" type="button">Remove</button>
+            ${inlinePanel}
           </li>
         `;
       })
@@ -1314,6 +1500,8 @@
 
   el.btnOpenCategories.addEventListener("click", () => {
     closeModal(el.modalSettings);
+    activeCatAction = null;
+    activePlatAction = null;
     renderCategoriesModalList();
     renderPlatformsModalList();
     openModal(el.modalCategories);
@@ -1423,6 +1611,15 @@
       return;
     }
 
+    const duplicate = findDuplicateMovie(title, editId || null);
+    if (duplicate) {
+      showDuplicateAlert(duplicate, title, editId || null);
+      showToast(`"${duplicate.title}" already exists. Rename it to save.`);
+      return;
+    }
+
+    hideDuplicateAlert();
+
     if (editId) {
       const movie = state.movies.find((m) => m.id === editId);
       if (movie) {
@@ -1436,10 +1633,6 @@
       }
       showToast(`Updated "${title}".`);
     } else {
-      if (state.movies.some((m) => m.title.trim().toLowerCase() === title.toLowerCase())) {
-        showToast(`"${title}" is already in your library.`);
-        return;
-      }
       state.movies.push({
         id: MovieStorage.createId("mv"),
         title,
@@ -1458,6 +1651,35 @@
     closeModal(el.modalMovie);
     saveAndRender();
   });
+
+  if (el.movieTitleInput) {
+    el.movieTitleInput.addEventListener("input", () => {
+      if (!el.movieDuplicateAlert || el.movieDuplicateAlert.classList.contains("hidden")) return;
+      const dup = findDuplicateMovie(el.movieTitleInput.value, el.movieIdInput.value || null);
+      if (!dup) hideDuplicateAlert();
+    });
+  }
+
+  if (el.btnDupRename) {
+    el.btnDupRename.addEventListener("click", () => {
+      if (el.movieTitleInput) {
+        el.movieTitleInput.focus();
+        el.movieTitleInput.select();
+      }
+    });
+  }
+
+  if (el.btnDupSuggest) {
+    el.btnDupSuggest.addEventListener("click", () => {
+      const suggested = el.btnDupSuggest.dataset.suggestedTitle;
+      if (suggested && el.movieTitleInput) {
+        el.movieTitleInput.value = suggested;
+        hideDuplicateAlert();
+        el.movieTitleInput.focus();
+        showToast(`Renamed to "${suggested}". Tap Save Movie when ready.`);
+      }
+    });
+  }
 
   // Import Modal events
   el.importTabs.forEach((tab) => {
@@ -1600,23 +1822,153 @@
     showToast(`Added category "${name}".`);
   });
 
+  el.categoriesManageList.addEventListener("change", (e) => {
+    const sel = e.target.closest(".cat-dest-select");
+    if (!sel) return;
+    const panel = sel.closest(".manage-inline-panel");
+    const newWrap = panel && panel.querySelector(".cat-new-dest-wrap");
+    if (newWrap) {
+      const showNew = sel.value === "__NEW__";
+      newWrap.classList.toggle("hidden", !showNew);
+      if (showNew) {
+        const inp = newWrap.querySelector(".cat-new-dest-input");
+        if (inp) inp.focus();
+      }
+    }
+  });
+
   el.categoriesManageList.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-del-cat]");
-    if (!btn) return;
-    const cat = btn.dataset.delCat;
-    const fallback = state.categories.find((c) => c !== cat);
-    if (!fallback) return;
+    const cancelBtn = e.target.closest("[data-cat-cancel]");
+    if (cancelBtn) {
+      activeCatAction = null;
+      renderCategoriesModalList();
+      return;
+    }
+
+    const renameBtn = e.target.closest("[data-rename-cat]");
+    if (renameBtn) {
+      const cat = renameBtn.dataset.renameCat;
+      activeCatAction = (activeCatAction && activeCatAction.mode === "rename" && activeCatAction.cat === cat)
+        ? null
+        : { mode: "rename", cat };
+      renderCategoriesModalList();
+      const inp = el.categoriesManageList.querySelector(".cat-rename-input");
+      if (inp) { inp.focus(); inp.select(); }
+      return;
+    }
+
+    const saveRenameBtn = e.target.closest("[data-cat-save-rename]");
+    if (saveRenameBtn) {
+      const oldCat = saveRenameBtn.dataset.catSaveRename;
+      const panel = saveRenameBtn.closest(".manage-inline-panel");
+      const inp = panel && panel.querySelector(".cat-rename-input");
+      const newName = inp ? inp.value.trim() : "";
+      if (!newName) {
+        showToast("Please enter a category name.");
+        return;
+      }
+      if (newName.toLowerCase() !== oldCat.toLowerCase() &&
+          state.categories.some((c) => c.toLowerCase() === newName.toLowerCase())) {
+        showToast(`Category "${newName}" already exists.`);
+        return;
+      }
+      state.categories = state.categories.map((c) => (c === oldCat ? newName : c));
+      state.movies.forEach((m) => { if (m.category === oldCat) m.category = newName; });
+      if (pickCategory === oldCat) pickCategory = newName;
+      if (el.libraryCatFilter && el.libraryCatFilter.value === oldCat) el.libraryCatFilter.value = newName;
+      if (el.watchedCatFilter && el.watchedCatFilter.value === oldCat) el.watchedCatFilter.value = newName;
+      activeCatAction = null;
+      saveAndRender();
+      renderCategoriesModalList();
+      showToast(`Renamed "${oldCat}" to "${newName}".`);
+      return;
+    }
+
+    const moveBtn = e.target.closest("[data-move-cat]");
+    if (moveBtn) {
+      const cat = moveBtn.dataset.moveCat;
+      activeCatAction = (activeCatAction && activeCatAction.mode === "move" && activeCatAction.cat === cat)
+        ? null
+        : { mode: "move", cat };
+      renderCategoriesModalList();
+      return;
+    }
+
+    const confirmMoveBtn = e.target.closest("[data-cat-confirm-move]");
+    if (confirmMoveBtn) {
+      const sourceCat = confirmMoveBtn.dataset.catConfirmMove;
+      const removeAfter = confirmMoveBtn.dataset.removeAfter === "true";
+      const panel = confirmMoveBtn.closest(".manage-inline-panel");
+      const sel = panel && panel.querySelector(".cat-dest-select");
+      let targetCat = sel ? sel.value : "";
+
+      if (targetCat === "__NEW__") {
+        const newInp = panel && panel.querySelector(".cat-new-dest-input");
+        const createdName = newInp ? newInp.value.trim() : "";
+        if (!createdName) {
+          showToast("Please enter a name for the new category.");
+          if (newInp) newInp.focus();
+          return;
+        }
+        if (createdName.toLowerCase() === sourceCat.toLowerCase()) {
+          showToast("Choose a different name from the category being moved.");
+          return;
+        }
+        const existingMatch = state.categories.find((c) => c.toLowerCase() === createdName.toLowerCase());
+        if (existingMatch) {
+          targetCat = existingMatch;
+        } else {
+          state.categories.push(createdName);
+          targetCat = createdName;
+        }
+      }
+
+      if (!targetCat || targetCat === sourceCat) return;
+
+      let movedCount = 0;
+      state.movies.forEach((m) => {
+        if (m.category === sourceCat) {
+          m.category = targetCat;
+          movedCount++;
+        }
+      });
+
+      if (removeAfter) {
+        state.categories = state.categories.filter((c) => c !== sourceCat);
+        if (pickCategory === sourceCat) pickCategory = targetCat;
+        if (el.libraryCatFilter && el.libraryCatFilter.value === sourceCat) el.libraryCatFilter.value = targetCat;
+        if (el.watchedCatFilter && el.watchedCatFilter.value === sourceCat) el.watchedCatFilter.value = targetCat;
+      }
+
+      activeCatAction = null;
+      saveAndRender();
+      renderCategoriesModalList();
+      showToast(
+        removeAfter
+          ? `Moved ${movedCount} movie${movedCount === 1 ? "" : "s"} to "${targetCat}" and removed "${sourceCat}".`
+          : `Moved ${movedCount} movie${movedCount === 1 ? "" : "s"} from "${sourceCat}" to "${targetCat}".`
+      );
+      return;
+    }
+
+    const delBtn = e.target.closest("[data-del-cat]");
+    if (!delBtn) return;
+    const cat = delBtn.dataset.delCat;
+    if (state.categories.length <= 1) return;
 
     const count = state.movies.filter((m) => m.category === cat).length;
-    const msg = count > 0
-      ? `Remove "${cat}"? Its ${count} movie(s) will be moved to "${fallback}".`
-      : `Remove category "${cat}"?`;
-    if (!confirm(msg)) return;
+    if (count > 0) {
+      activeCatAction = (activeCatAction && activeCatAction.mode === "remove" && activeCatAction.cat === cat)
+        ? null
+        : { mode: "remove", cat };
+      renderCategoriesModalList();
+      return;
+    }
 
-    state.movies.forEach((m) => {
-      if (m.category === cat) m.category = fallback;
-    });
+    if (!confirm(`Remove category "${cat}"?`)) return;
     state.categories = state.categories.filter((c) => c !== cat);
+    if (pickCategory === cat) pickCategory = "ALL";
+    activeCatAction = null;
     saveAndRender();
     renderCategoriesModalList();
     showToast(`Removed "${cat}".`);
@@ -1699,28 +2051,13 @@
 
 
   // Shows Tab events
-  el.formQuickAddShow.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const title = el.quickShowName.value.trim();
-    if (!title) return;
-    if (!Array.isArray(state.shows)) state.shows = [];
-    if (state.shows.some((s) => s.title.toLowerCase() === title.toLowerCase())) {
-      showToast(`"${title}" is already in your shows list.`);
-      return;
-    }
-    const platform = el.quickShowPlatform.value || "";
-    state.shows.push({
-      id: MovieStorage.createId("sh"),
-      title,
-      platform,
-      season: 1,
-      episode: 1,
-      updatedAt: new Date().toISOString()
-    });
-    el.quickShowName.value = "";
-    saveAndRender();
-    showToast(`Added "${title}" (S1 E1).`);
-  });
+  if (el.btnOpenAddShow) {
+    el.btnOpenAddShow.addEventListener("click", openAddShowModal);
+  }
+
+  if (el.showTitleInput) {
+    el.showTitleInput.addEventListener("input", hideShowDuplicateAlert);
+  }
 
   el.showsSearch.addEventListener("input", renderShowsSection);
   el.showsPlatformFilter.addEventListener("change", renderShowsSection);
@@ -1762,22 +2099,50 @@
 
   el.formEditShow.addEventListener("submit", (e) => {
     e.preventDefault();
+    if (!Array.isArray(state.shows)) state.shows = [];
     const id = el.showIdInput.value;
-    const show = (state.shows || []).find((s) => s.id === id);
-    if (!show) return;
     const title = el.showTitleInput.value.trim();
+    const platform = el.showPlatformInput.value || "";
     const season = Math.max(1, parseInt(el.showSeasonInput.value, 10) || 1);
     const episode = Math.max(1, parseInt(el.showEpisodeInput.value, 10) || 1);
     if (!title) return;
 
-    show.title = title;
-    show.platform = el.showPlatformInput.value || "";
-    show.season = season;
-    show.episode = episode;
-    show.updatedAt = new Date().toISOString();
-    closeModal(el.modalShow);
-    saveAndRender();
-    showToast(`Updated "${title}" (S${season} E${episode}).`);
+    const dupShow = state.shows.find((s) => s.id !== id && s.title.trim().toLowerCase() === title.toLowerCase());
+    if (dupShow) {
+      if (el.showDuplicateAlert && el.showDuplicateMsg) {
+        el.showDuplicateMsg.innerHTML = `<strong>"${escapeHtml(dupShow.title)}"</strong> is already in your Shows list (S${dupShow.season} E${dupShow.episode}).`;
+        el.showDuplicateAlert.classList.remove("hidden");
+      }
+      showToast(`"${dupShow.title}" is already in your shows list.`);
+      return;
+    }
+
+    hideShowDuplicateAlert();
+
+    if (id) {
+      const show = state.shows.find((s) => s.id === id);
+      if (!show) return;
+      show.title = title;
+      show.platform = platform;
+      show.season = season;
+      show.episode = episode;
+      show.updatedAt = new Date().toISOString();
+      closeModal(el.modalShow);
+      saveAndRender();
+      showToast(`Updated "${title}" (S${season} E${episode}).`);
+    } else {
+      state.shows.push({
+        id: MovieStorage.createId("sh"),
+        title,
+        platform,
+        season,
+        episode,
+        updatedAt: new Date().toISOString()
+      });
+      closeModal(el.modalShow);
+      saveAndRender();
+      showToast(`Added "${title}" (S${season} E${episode}).`);
+    }
   });
 
   el.btnDeleteShow.addEventListener("click", () => {
@@ -1820,6 +2185,59 @@
   });
 
   el.platformsManageList.addEventListener("click", (e) => {
+    const cancelBtn = e.target.closest("[data-plat-cancel]");
+    if (cancelBtn) {
+      activePlatAction = null;
+      renderPlatformsModalList();
+      return;
+    }
+
+    const renameBtn = e.target.closest("[data-rename-plat]");
+    if (renameBtn) {
+      const plat = renameBtn.dataset.renamePlat;
+      activePlatAction = (activePlatAction && activePlatAction.mode === "rename" && activePlatAction.plat === plat)
+        ? null
+        : { mode: "rename", plat };
+      renderPlatformsModalList();
+      const inp = el.platformsManageList.querySelector(".plat-rename-input");
+      if (inp) { inp.focus(); inp.select(); }
+      return;
+    }
+
+    const saveRenameBtn = e.target.closest("[data-plat-save-rename]");
+    if (saveRenameBtn) {
+      const oldPlat = saveRenameBtn.dataset.platSaveRename;
+      const panel = saveRenameBtn.closest(".manage-inline-panel");
+      const inp = panel && panel.querySelector(".plat-rename-input");
+      const newName = inp ? inp.value.trim() : "";
+      if (!newName) {
+        showToast("Please enter a platform name.");
+        return;
+      }
+      if (/^dvds?$/i.test(newName)) {
+        showToast("DVDs is handled by the Own on DVD toggle.");
+        return;
+      }
+      if (!Array.isArray(state.platforms)) state.platforms = [...MovieStorage.DEFAULT_PLATFORMS];
+      if (newName.toLowerCase() !== oldPlat.toLowerCase() &&
+          state.platforms.some((p) => p.toLowerCase() === newName.toLowerCase())) {
+        showToast(`Platform "${newName}" already exists.`);
+        return;
+      }
+      state.platforms = state.platforms.map((p) => (p === oldPlat ? newName : p));
+      state.movies.forEach((m) => { if (m.platform === oldPlat) m.platform = newName; });
+      (state.shows || []).forEach((s) => { if (s.platform === oldPlat) s.platform = newName; });
+      if (pickPlatform === oldPlat) pickPlatform = newName;
+      if (el.libraryPlatformFilter && el.libraryPlatformFilter.value === oldPlat) el.libraryPlatformFilter.value = newName;
+      if (el.watchedPlatformFilter && el.watchedPlatformFilter.value === oldPlat) el.watchedPlatformFilter.value = newName;
+      if (el.showsPlatformFilter && el.showsPlatformFilter.value === oldPlat) el.showsPlatformFilter.value = newName;
+      activePlatAction = null;
+      saveAndRender();
+      renderPlatformsModalList();
+      showToast(`Renamed "${oldPlat}" to "${newName}".`);
+      return;
+    }
+
     const btn = e.target.closest("[data-del-plat]");
     if (!btn) return;
     const plat = btn.dataset.delPlat;
@@ -1835,12 +2253,13 @@
     (state.shows || []).forEach((s) => { if (s.platform === plat) s.platform = ""; });
     state.platforms = state.platforms.filter((p) => p !== plat);
     if (pickPlatform === plat) pickPlatform = "ALL";
+    activePlatAction = null;
     saveAndRender();
     renderPlatformsModalList();
     showToast(`Removed "${plat}".`);
   });
 
-  /* ================= FLOATING BOTTOM-RIGHT SCROLL ARROWS (v14) ================= */
+  /* ================= FLOATING BOTTOM-RIGHT SCROLL ARROWS ================= */
   let scrollArrowsRaf = null;
 
   function updateFloatingScrollArrows() {

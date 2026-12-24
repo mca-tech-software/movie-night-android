@@ -159,7 +159,7 @@ window.MovieStorage = (function () {
   function exportJson(state, activeTheme) {
     const payload = {
       app: "Movie Night",
-      version: 14,
+      version: 15,
       theme: activeTheme || "dark",
       exportedAt: new Date().toISOString(),
       categories: state.categories,

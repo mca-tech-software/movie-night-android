@@ -31,11 +31,11 @@
       } catch (_) {}
     })();
   </script>
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=14" />
-  <link rel="apple-touch-icon" href="icon-192.png?v=14" />
-  <link rel="manifest" href="manifest.json?v=14" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=15" />
+  <link rel="apple-touch-icon" href="icon-192.png?v=15" />
+  <link rel="manifest" href="manifest.json?v=15" />
 
-  <link rel="stylesheet" href="styles.css?v=14" />
+  <link rel="stylesheet" href="styles.css?v=15" />
   <!-- SheetJS for .xlsx / .xls spreadsheet imports -->
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -58,12 +58,12 @@
     <header class="app-header">
       <div class="brand">
         <div class="brand-icon" aria-hidden="true">
-          <img src="icon-192.png?v=14" alt="" />
+          <img src="icon-192.png?v=15" alt="" />
         </div>
         <div class="brand-text">
           <div class="brand-title-row">
             <h1>Movie Night</h1>
-            <span class="version-pill" aria-label="Version 14">v14</span>
+            <span class="version-pill" aria-label="Version 15">v15</span>
           </div>
           <p class="subtitle">Tonight's feature &amp; show tracker</p>
         </div>
@@ -190,7 +190,7 @@
           </div>
 
           <div class="toolbar-filters">
-            <div class="voice-field-wrap"><input id="library-search" class="input" type="search" placeholder="Search unwatched titles…" autocomplete="off" /><button type="button" class="voice-btn" data-voice-target="library-search" aria-label="Voice search unwatched movies" title="Voice input">🎤</button></div>
+            <div class="voice-field-wrap"><input id="library-search" class="input" type="search" placeholder="Search Watch List &amp; Extra Movies…" autocomplete="off" /><button type="button" class="voice-btn" data-voice-target="library-search" aria-label="Voice search unwatched movies" title="Voice input">🎤</button></div>
             <div class="filter-select-row">
               <select id="library-cat-filter" class="select" aria-label="Filter library by category"></select>
               <select id="library-platform-filter" class="select" aria-label="Filter library by streaming platform"></select>
@@ -248,26 +248,25 @@
       <!-- TAB 4: SHOWS -->
       <section id="tab-shows" class="tab-panel" role="tabpanel">
         <div class="card shows-toolbar">
-          <form id="form-quick-add-show" class="shows-add-stack">
-            <div class="shows-add-form">
-              <div class="voice-field-wrap"><input id="quick-show-name" class="input" type="text" placeholder="Add a TV show by name…" autocomplete="off" required /><button type="button" class="voice-btn" data-voice-target="quick-show-name" data-voice-titlecase="true" aria-label="Voice input TV show name" title="Voice input">🎤</button></div>
-              <button type="submit" class="btn btn-primary">➕ Add</button>
-            </div>
-            <select id="quick-show-platform" class="select" aria-label="Streaming platform for new show"></select>
-          </form>
+          <div class="shows-header-row">
+            <h2 class="shows-heading">📺 Shows</h2>
+            <span id="shows-count-pill" class="stat-chip">0 shows</span>
+          </div>
 
-          <div class="toolbar-filters" style="margin-top: 10px;">
-            <div class="filter-select-row">
-              <div class="voice-field-wrap"><input id="shows-search" class="input" type="search" placeholder="Search shows…" autocomplete="off" /><button type="button" class="voice-btn" data-voice-target="shows-search" aria-label="Voice search shows" title="Voice input">🎤</button></div>
-              <select id="shows-platform-filter" class="select" aria-label="Filter shows by streaming platform"></select>
-            </div>
+          <div class="toolbar-row toolbar-row-single">
+            <button id="btn-open-add-show" class="btn btn-primary btn-full" type="button">➕ Add Shows</button>
+          </div>
+
+          <div class="toolbar-filters">
+            <div class="voice-field-wrap"><input id="shows-search" class="input" type="search" placeholder="Search shows…" autocomplete="off" /><button type="button" class="voice-btn" data-voice-target="shows-search" aria-label="Voice search shows" title="Voice input">🎤</button></div>
+            <select id="shows-platform-filter" class="select" aria-label="Filter shows by streaming platform"></select>
           </div>
           <p class="shows-hint">Tip: Tapping <strong>+</strong> on Season automatically resets Episode back to 1.</p>
         </div>
 
         <div id="shows-list" class="shows-list"></div>
         <div id="shows-empty" class="card empty-state hidden">
-          <p>No shows match yet. Add a TV show above to track its Platform, Season, and Episode!</p>
+          <p>No shows match yet. Tap <strong>➕ Add Shows</strong> above to track a TV show's Platform, Season, and Episode!</p>
         </div>
       </section>
     </main>
@@ -307,6 +306,13 @@
           <span>Movie Title</span>
           <div class="voice-field-wrap"><input id="movie-title-input" class="input" type="text" required placeholder="e.g., Rear Window" autocomplete="off" /><button type="button" class="voice-btn" data-voice-target="movie-title-input" data-voice-titlecase="true" aria-label="Voice input movie title" title="Voice input">🎤</button></div>
         </label>
+        <div id="movie-duplicate-alert" class="duplicate-alert hidden" role="alert">
+          <div id="movie-duplicate-msg" class="duplicate-alert-msg"></div>
+          <div class="duplicate-alert-actions">
+            <button id="btn-dup-rename" type="button" class="btn btn-primary btn-sm">✏️ Rename Title</button>
+            <button id="btn-dup-suggest" type="button" class="btn btn-secondary btn-sm"></button>
+          </div>
+        </div>
         <div class="field">
           <span>Movie List</span>
           <div class="segmented-control" id="movie-list-segment">
@@ -344,38 +350,41 @@
     </div>
   </div>
 
-  <!-- MODAL: EDIT SHOW -->
+  <!-- MODAL: ADD / EDIT SHOW -->
   <div id="modal-show" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-show-title">
     <div class="modal-card">
       <div class="modal-header">
-        <h3 id="modal-show-title">Edit Show</h3>
+        <h3 id="modal-show-title">Add Show</h3>
         <button class="icon-btn modal-close" data-close="modal-show" type="button" aria-label="Close">✕</button>
       </div>
       <form id="form-edit-show" class="modal-body">
         <input type="hidden" id="show-id-input" />
         <label class="field">
-          <span>Show Name</span>
-          <div class="voice-field-wrap"><input id="show-title-input" class="input" type="text" required autocomplete="off" /><button type="button" class="voice-btn" data-voice-target="show-title-input" data-voice-titlecase="true" aria-label="Voice input show title" title="Voice input">🎤</button></div>
+          <span>Add Show by Name</span>
+          <div class="voice-field-wrap"><input id="show-title-input" class="input" type="text" placeholder="e.g., Sue Thomas: F.B.Eye" required autocomplete="off" /><button type="button" class="voice-btn" data-voice-target="show-title-input" data-voice-titlecase="true" aria-label="Voice input show title" title="Voice input">🎤</button></div>
         </label>
+        <div id="show-duplicate-alert" class="duplicate-alert hidden" role="alert">
+          <div id="show-duplicate-msg" class="duplicate-alert-msg"></div>
+        </div>
         <label class="field">
-          <span>Streaming Platform</span>
+          <span>Streaming Platform (optional)</span>
           <select id="show-platform-input" class="select"></select>
         </label>
         <div class="show-edit-numbers">
           <label class="field">
             <span>Season</span>
-            <input id="show-season-input" class="input" type="number" min="1" step="1" required />
+            <input id="show-season-input" class="input" type="number" min="1" step="1" value="1" required />
           </label>
           <label class="field">
             <span>Episode</span>
-            <input id="show-episode-input" class="input" type="number" min="1" step="1" required />
+            <input id="show-episode-input" class="input" type="number" min="1" step="1" value="1" required />
           </label>
         </div>
         <div class="modal-footer show-modal-footer">
-          <button id="btn-delete-show" type="button" class="btn btn-danger btn-sm">🗑️ Delete</button>
-          <div style="display:flex; gap:8px;">
+          <button id="btn-delete-show" type="button" class="btn btn-danger btn-sm hidden">🗑️ Delete</button>
+          <div style="display:flex; gap:8px; margin-left:auto;">
             <button type="button" class="btn btn-ghost modal-close" data-close="modal-show">Cancel</button>
-            <button type="submit" class="btn btn-primary">Save</button>
+            <button id="btn-save-show" type="submit" class="btn btn-primary">Save Show</button>
           </div>
         </div>
       </form>
@@ -595,7 +604,7 @@
         <div class="settings-section">
           <div class="settings-section-title">App Updates</div>
           <p id="update-status-text" class="muted" style="margin: 0 0 10px; font-size: 0.84rem;">
-            Current version: <strong>v14</strong>. Updates wait for your approval before installing.
+            Current version: <strong>v15</strong>. Updates wait for your approval before installing.
           </p>
           <button id="btn-check-updates" type="button" class="btn btn-secondary btn-full">🔄 Check for Updates</button>
         </div>
@@ -616,8 +625,8 @@
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <!-- App Modules (flat in root folder) -->
-  <script src="storage.js?v=14"></script>
-  <script src="importer.js?v=14"></script>
-  <script src="app.js?v=14"></script>
+  <script src="storage.js?v=15"></script>
+  <script src="importer.js?v=15"></script>
+  <script src="app.js?v=15"></script>
 </body>
 </html>
