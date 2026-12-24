@@ -136,15 +136,10 @@ window.MovieImporter = (function () {
   }
 
   function parseTextOrCsv(text, defaultCategory, defaultFilter, defaultPlatform, existingMovieTitlesSet, existingShowTitlesSet, defaultList) {
-    const lines = text.replace(/
-/g, "
-").replace(/
-/g, "
-").split("
-").filter((l) => l.trim().length > 0);
+    const lines = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n").filter((l) => l.trim().length > 0);
     const rows = lines.map((line) => {
-      if (line.includes("	")) {
-        return line.split("	").map((c) => c.trim());
+      if (line.includes("\t")) {
+        return line.split("\t").map((c) => c.trim());
       }
       if (line.includes(",")) {
         return splitCsvLine(line);
@@ -179,8 +174,7 @@ window.MovieImporter = (function () {
       "Father of the Bride,Comedy,No,Apple TV,Extra Movies",
       "White Christmas,Christmas Movies,No,Hallmark+,Watch List",
       "Sue Thomas: F.B.Eye,Show,No,Prime Video,"
-    ].join("
-");
+    ].join("\n");
     triggerDownload(csv, "movie-night-sample.csv", "text/csv;charset=utf-8");
   }
 
@@ -190,8 +184,7 @@ window.MovieImporter = (function () {
       "Roman Holiday",
       "Singin' in the Rain",
       "The Court Jester"
-    ].join("
-");
+    ].join("\n");
     triggerDownload(txt, "movie-night-sample.txt", "text/plain;charset=utf-8");
   }
 

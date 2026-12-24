@@ -156,8 +156,8 @@
     toast: document.getElementById("toast")
   };
 
-  /* ================= MANUAL USER-APPROVED PWA UPDATES (v12) ================= */
-  const APP_VERSION = "v12";
+  /* ================= MANUAL USER-APPROVED PWA UPDATES ================= */
+  const APP_VERSION = "v13";
   let swRegistration = null;
   let waitingWorker = null;
   let updateBannerDismissed = false;
@@ -1422,8 +1422,16 @@
     showImportPreview(candidates);
   });
 
-  el.btnSampleCsv.addEventListener("click", MovieImporter.downloadSampleCsv);
-  el.btnSampleTxt.addEventListener("click", MovieImporter.downloadSampleTxt);
+  if (el.btnSampleCsv) {
+    el.btnSampleCsv.addEventListener("click", () => {
+      if (window.MovieImporter) MovieImporter.downloadSampleCsv();
+    });
+  }
+  if (el.btnSampleTxt) {
+    el.btnSampleTxt.addEventListener("click", () => {
+      if (window.MovieImporter) MovieImporter.downloadSampleTxt();
+    });
+  }
 
   el.btnConfirmImport.addEventListener("click", () => {
     const toAdd = pendingImportItems.filter((c) => !c.isDuplicate);
