@@ -31,11 +31,11 @@
       } catch (_) {}
     })();
   </script>
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=16" />
-  <link rel="apple-touch-icon" href="icon-192.png?v=16" />
-  <link rel="manifest" href="manifest.json?v=16" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=17" />
+  <link rel="apple-touch-icon" href="icon-192.png?v=17" />
+  <link rel="manifest" href="manifest.json?v=17" />
 
-  <link rel="stylesheet" href="styles.css?v=16" />
+  <link rel="stylesheet" href="styles.css?v=17" />
   <!-- SheetJS for .xlsx / .xls spreadsheet imports -->
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -58,12 +58,12 @@
     <header class="app-header">
       <div class="brand">
         <div class="brand-icon" aria-hidden="true">
-          <img src="icon-192.png?v=16" alt="" />
+          <img src="icon-192.png?v=17" alt="" />
         </div>
         <div class="brand-text">
           <div class="brand-title-row">
             <h1>Movie Night</h1>
-            <span class="version-pill" aria-label="Version 16">v16</span>
+            <span class="version-pill" aria-label="Version 17">v17</span>
           </div>
           <p class="subtitle">Tonight's feature &amp; show tracker</p>
         </div>
@@ -92,22 +92,34 @@
             </div>
           </div>
 
-          <div class="control-group">
-            <span class="control-label">Categories (tap one or more)</span>
-            <div id="pick-category-pills" class="pill-row"></div>
-          </div>
+          <div class="shelf-wrap">
+            <button id="btn-pick-filters-toggle" class="shelf-toggle-btn" type="button" aria-expanded="false" aria-controls="pick-filters-shelf">
+              <span class="shelf-toggle-left">
+                <span>🎛️ Filters</span>
+                <span id="pick-filters-badge" class="shelf-badge hidden"></span>
+              </span>
+              <span class="shelf-chevron" aria-hidden="true">▾</span>
+            </button>
 
-          <div class="control-group">
-            <span class="control-label">Streaming Platform</span>
-            <select id="pick-platform-filter" class="select" aria-label="Filter roll by streaming platform"></select>
-          </div>
+            <div id="pick-filters-shelf" class="collapsible-shelf hidden">
+              <div class="control-group">
+                <span class="control-label">Categories (tap one or more)</span>
+                <div id="pick-category-pills" class="pill-row"></div>
+              </div>
 
-          <div class="control-group">
-            <span class="control-label">Filter Preference</span>
-            <div id="pick-filter-pills" class="pill-row">
-              <button class="pill active" data-filter-mode="all" type="button">All Movies</button>
-              <button class="pill" data-filter-mode="no-filter" type="button">✓ No Filter</button>
-              <button class="pill" data-filter-mode="requires-filter" type="button">🛡️ Requires Filter</button>
+              <div class="control-group">
+                <span class="control-label">Streaming Platform</span>
+                <select id="pick-platform-filter" class="select" aria-label="Filter roll by streaming platform"></select>
+              </div>
+
+              <div class="control-group" style="margin-bottom: 0;">
+                <span class="control-label">Filter Preference</span>
+                <div id="pick-filter-pills" class="pill-row">
+                  <button class="pill active" data-filter-mode="all" type="button">All Movies</button>
+                  <button class="pill" data-filter-mode="no-filter" type="button">✓ No Filter</button>
+                  <button class="pill" data-filter-mode="requires-filter" type="button">🛡️ Requires Filter</button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -191,22 +203,35 @@
 
           <div class="toolbar-filters">
             <div class="voice-field-wrap"><input id="library-search" class="input" type="search" placeholder="Search Watch List &amp; Extra Movies…" autocomplete="off" /><button type="button" class="voice-btn" data-voice-target="library-search" aria-label="Voice search unwatched movies" title="Voice input">🎤</button></div>
-            <div class="filter-select-row">
-              <select id="library-cat-filter" class="select" aria-label="Filter library by category"></select>
-              <select id="library-platform-filter" class="select" aria-label="Filter library by streaming platform"></select>
-            </div>
-            <div class="filter-select-row">
-              <select id="library-req-filter" class="select" aria-label="Filter library by filter requirement">
-                <option value="all">All Filter Statuses</option>
-                <option value="no-filter">✓ No Filter Needed</option>
-                <option value="requires-filter">🛡️ Requires Filter</option>
-              </select>
-              <select id="library-sort" class="select" aria-label="Sort library alphabetically">
-                <option value="az">Sort: A → Z</option>
-                <option value="za">Sort: Z → A</option>
-                <option value="az-no-article">Sort: A → Z (Ignore The/A/An)</option>
-                <option value="za-no-article">Sort: Z → A (Ignore The/A/An)</option>
-              </select>
+
+            <div class="shelf-wrap">
+              <button id="btn-library-tools-toggle" class="shelf-toggle-btn" type="button" aria-expanded="false" aria-controls="library-tools-shelf">
+                <span class="shelf-toggle-left">
+                  <span>🛠️ Tools</span>
+                  <span id="library-tools-badge" class="shelf-badge hidden"></span>
+                </span>
+                <span class="shelf-chevron" aria-hidden="true">▾</span>
+              </button>
+
+              <div id="library-tools-shelf" class="collapsible-shelf hidden">
+                <div class="filter-select-row">
+                  <select id="library-cat-filter" class="select" aria-label="Filter library by category"></select>
+                  <select id="library-platform-filter" class="select" aria-label="Filter library by streaming platform"></select>
+                </div>
+                <div class="filter-select-row">
+                  <select id="library-req-filter" class="select" aria-label="Filter library by filter requirement">
+                    <option value="all">All Filter Statuses</option>
+                    <option value="no-filter">✓ No Filter Needed</option>
+                    <option value="requires-filter">🛡️ Requires Filter</option>
+                  </select>
+                  <select id="library-sort" class="select" aria-label="Sort library alphabetically">
+                    <option value="az">Sort: A → Z</option>
+                    <option value="za">Sort: Z → A</option>
+                    <option value="az-no-article">Sort: A → Z (Ignore The/A/An)</option>
+                    <option value="za-no-article">Sort: Z → A (Ignore The/A/An)</option>
+                  </select>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -261,12 +286,21 @@
             <span id="shows-count-pill" class="stat-chip">0 shows</span>
           </div>
 
+          <div id="shows-bucket-switcher" class="list-switcher library-list-switcher" role="tablist" aria-label="Switch shows bucket">
+            <button class="list-switch-btn active" data-shows-bucket="primary" type="button">
+              📺 Primary <span id="shows-count-primary" class="list-switch-badge">0</span>
+            </button>
+            <button class="list-switch-btn" data-shows-bucket="extra" type="button">
+              🎞️ Extra <span id="shows-count-extra" class="list-switch-badge">0</span>
+            </button>
+          </div>
+
           <div class="toolbar-row toolbar-row-single">
             <button id="btn-open-add-show" class="btn btn-primary btn-full" type="button">➕ Add Shows</button>
           </div>
 
           <div class="toolbar-filters">
-            <div class="voice-field-wrap"><input id="shows-search" class="input" type="search" placeholder="Search shows…" autocomplete="off" /><button type="button" class="voice-btn" data-voice-target="shows-search" aria-label="Voice search shows" title="Voice input">🎤</button></div>
+            <div class="voice-field-wrap"><input id="shows-search" class="input" type="search" placeholder="Search Primary &amp; Extra shows…" autocomplete="off" /><button type="button" class="voice-btn" data-voice-target="shows-search" aria-label="Voice search shows" title="Voice input">🎤</button></div>
             <div class="filter-select-row">
               <select id="shows-platform-filter" class="select" aria-label="Filter shows by streaming platform"></select>
               <select id="shows-sort" class="select" aria-label="Sort shows alphabetically">
@@ -382,10 +416,24 @@
         <div id="show-duplicate-alert" class="duplicate-alert hidden" role="alert">
           <div id="show-duplicate-msg" class="duplicate-alert-msg"></div>
         </div>
+        <div class="field">
+          <span>Show Bucket</span>
+          <div class="segmented-control" id="show-bucket-segment">
+            <button type="button" class="seg-btn active" data-bucket-value="primary">📺 Primary</button>
+            <button type="button" class="seg-btn" data-bucket-value="extra">🎞️ Extra</button>
+          </div>
+        </div>
         <label class="field">
           <span>Streaming Platform (optional)</span>
           <select id="show-platform-input" class="select"></select>
         </label>
+        <div class="field">
+          <span>💿 Own on DVD</span>
+          <div class="segmented-control" id="show-dvd-segment">
+            <button type="button" class="seg-btn active" data-dvd-value="false">No</button>
+            <button type="button" class="seg-btn" data-dvd-value="true">💿 Yes, Own on DVD</button>
+          </div>
+        </div>
         <div class="show-edit-numbers">
           <label class="field">
             <span>Season</span>
@@ -568,6 +616,14 @@
       </div>
       <div class="modal-body">
         <div class="settings-section">
+          <div class="settings-section-title">App Updates</div>
+          <p id="update-status-text" class="muted" style="margin: 0 0 10px; font-size: 0.84rem;">
+            Current version: <strong>v17</strong>. Updates wait for your approval before installing.
+          </p>
+          <button id="btn-check-updates" type="button" class="btn btn-secondary btn-full">🔄 Check for Updates</button>
+        </div>
+
+        <div class="settings-section">
           <div class="settings-section-title">Appearance &amp; Background</div>
           <div id="theme-grid" class="theme-grid" role="radiogroup" aria-label="Choose app background theme">
             <button type="button" class="theme-tile active" data-theme-choice="dark">
@@ -616,14 +672,6 @@
             <input id="input-restore-json" class="sr-file-input" type="file" />
           </div>
         </div>
-
-        <div class="settings-section">
-          <div class="settings-section-title">App Updates</div>
-          <p id="update-status-text" class="muted" style="margin: 0 0 10px; font-size: 0.84rem;">
-            Current version: <strong>v16</strong>. Updates wait for your approval before installing.
-          </p>
-          <button id="btn-check-updates" type="button" class="btn btn-secondary btn-full">🔄 Check for Updates</button>
-        </div>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-ghost modal-close" data-close="modal-settings">Done</button>
@@ -641,8 +689,8 @@
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <!-- App Modules (flat in root folder) -->
-  <script src="storage.js?v=16"></script>
-  <script src="importer.js?v=16"></script>
-  <script src="app.js?v=16"></script>
+  <script src="storage.js?v=17"></script>
+  <script src="importer.js?v=17"></script>
+  <script src="app.js?v=17"></script>
 </body>
 </html>

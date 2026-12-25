@@ -2045,3 +2045,91 @@ html, body {
   font-weight: 800;
   color: var(--text);
 }
+
+
+/* ================= v17: COLLAPSIBLE SHELVES & SHOWS BUCKETS/DVD ================= */
+.shelf-wrap {
+  margin-top: 8px;
+}
+
+.pick-controls-card .shelf-wrap {
+  margin-top: 2px;
+  margin-bottom: 12px;
+}
+
+.shelf-toggle-btn {
+  width: 100%;
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.shelf-toggle-btn[aria-expanded="true"] {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+  color: var(--gold);
+}
+
+.shelf-toggle-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.shelf-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #11121a;
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.shelf-chevron {
+  font-size: 0.95rem;
+  line-height: 1;
+  transition: transform 0.18s ease;
+}
+
+.shelf-toggle-btn[aria-expanded="true"] .shelf-chevron {
+  transform: rotate(180deg);
+}
+
+.collapsible-shelf {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.seg-btn.active[data-bucket-value] {
+  background: var(--gold-soft);
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.show-platform-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

@@ -20,6 +20,12 @@ window.MovieStorage = (function () {
     return "watchlist";
   }
 
+  function normalizeShowBucket(rawBucket) {
+    const cleaned = String(rawBucket || "").trim().toLowerCase();
+    if (cleaned === "extra" || cleaned === "extra shows") return "extra";
+    return "primary";
+  }
+
   function getStarterMovies() {
     return [
       { id: createId("mv"), title: "Rear Window", category: "Classic", platform: "", onDvd: false, list: "watchlist", requiresFilter: false, watched: false, watchedAt: null, isSample: true },
@@ -57,7 +63,7 @@ window.MovieStorage = (function () {
             if (!categories.includes(cat)) categories.push(cat);
             let platform = String(m.platform || "").trim();
             let onDvd = Boolean(m.onDvd);
-            if (/^dvds?$/i.test(platform)) {
+            if (/^dvds?(?:\s+only)?$/i.test(platform)) {
               onDvd = true;
               platform = "";
             }
@@ -81,12 +87,19 @@ window.MovieStorage = (function () {
       ? raw.shows
           .filter((s) => s && s.title)
           .map((s) => {
-            const platform = String(s.platform || "").trim();
+            let platform = String(s.platform || "").trim();
+            let onDvd = Boolean(s.onDvd);
+            if (/^dvds?(?:\s+only)?$/i.test(platform)) {
+              onDvd = true;
+              platform = "";
+            }
             if (platform && !platforms.includes(platform)) platforms.push(platform);
             return {
               id: s.id || createId("sh"),
               title: String(s.title).trim(),
+              bucket: normalizeShowBucket(s.bucket),
               platform,
+              onDvd,
               season: normalizePositiveInt(s.season, 1),
               episode: normalizePositiveInt(s.episode, 1),
               updatedAt: s.updatedAt || new Date().toISOString()
@@ -159,7 +172,7 @@ window.MovieStorage = (function () {
   function exportJson(state, activeTheme) {
     const payload = {
       app: "Movie Night",
-      version: 16,
+      version: 17,
       theme: activeTheme || "dark",
       exportedAt: new Date().toISOString(),
       categories: state.categories,
@@ -195,6 +208,7 @@ window.MovieStorage = (function () {
     DEFAULT_CATEGORIES,
     DEFAULT_PLATFORMS,
     normalizeMovieList,
+    normalizeShowBucket,
     createId,
     load,
     save,

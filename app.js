@@ -17,6 +17,11 @@
   let modalFilterValue = false;
   let modalListValue = "watchlist";
   let modalDvdValue = false;
+  let showsBucketView = "primary";
+  let modalShowBucketValue = "primary";
+  let modalShowDvdValue = false;
+  let pickFiltersOpen = false;
+  let libraryToolsOpen = false;
   let activeCatAction = null; // { mode: "rename" | "move" | "remove", cat: string }
   let activePlatAction = null; // { mode: "rename", plat: string }
   let deferredInstallPrompt = null;
@@ -42,6 +47,9 @@
     pickListSwitcher: document.getElementById("pick-list-switcher"),
     pickCountWatchlist: document.getElementById("pick-count-watchlist"),
     pickCountExtra: document.getElementById("pick-count-extra"),
+    btnPickFiltersToggle: document.getElementById("btn-pick-filters-toggle"),
+    pickFiltersBadge: document.getElementById("pick-filters-badge"),
+    pickFiltersShelf: document.getElementById("pick-filters-shelf"),
     pickCatPills: document.getElementById("pick-category-pills"),
     pickPlatformFilter: document.getElementById("pick-platform-filter"),
     pickFilterPills: document.getElementById("pick-filter-pills"),
@@ -71,6 +79,9 @@
     libCountWatchlist: document.getElementById("lib-count-watchlist"),
     libCountExtra: document.getElementById("lib-count-extra"),
     librarySearch: document.getElementById("library-search"),
+    btnLibraryToolsToggle: document.getElementById("btn-library-tools-toggle"),
+    libraryToolsBadge: document.getElementById("library-tools-badge"),
+    libraryToolsShelf: document.getElementById("library-tools-shelf"),
     libraryCatFilter: document.getElementById("library-cat-filter"),
     libraryPlatformFilter: document.getElementById("library-platform-filter"),
     libraryReqFilter: document.getElementById("library-req-filter"),
@@ -90,6 +101,9 @@
     watchedEmpty: document.getElementById("watched-empty"),
 
     showsCountPill: document.getElementById("shows-count-pill"),
+    showsBucketSwitcher: document.getElementById("shows-bucket-switcher"),
+    showsCountPrimary: document.getElementById("shows-count-primary"),
+    showsCountExtra: document.getElementById("shows-count-extra"),
     btnOpenAddShow: document.getElementById("btn-open-add-show"),
     showsPlatformFilter: document.getElementById("shows-platform-filter"),
     showsSort: document.getElementById("shows-sort"),
@@ -104,7 +118,9 @@
     showTitleInput: document.getElementById("show-title-input"),
     showDuplicateAlert: document.getElementById("show-duplicate-alert"),
     showDuplicateMsg: document.getElementById("show-duplicate-msg"),
+    showBucketSegment: document.getElementById("show-bucket-segment"),
     showPlatformInput: document.getElementById("show-platform-input"),
+    showDvdSegment: document.getElementById("show-dvd-segment"),
     showSeasonInput: document.getElementById("show-season-input"),
     showEpisodeInput: document.getElementById("show-episode-input"),
     btnSaveShow: document.getElementById("btn-save-show"),
@@ -174,7 +190,7 @@
   };
 
   /* ================= MANUAL USER-APPROVED PWA UPDATES ================= */
-  const APP_VERSION = "v16";
+  const APP_VERSION = "v17";
   let swRegistration = null;
   let waitingWorker = null;
   let updateBannerDismissed = false;
@@ -595,16 +611,33 @@
   }
 
   const DVD_FILTER_VALUE = "DVDs";
+  const DVD_ONLY_VALUE = "DVD_ONLY";
 
-  function isMovieOnDvd(movie) {
-    if (!movie) return false;
-    return Boolean(movie.onDvd) || /^dvds?$/i.test(String(movie.platform || "").trim());
+  function isMovieOnDvd(item) {
+    if (!item) return false;
+    return Boolean(item.onDvd) || /^dvds?(?:\s+only)?$/i.test(String(item.platform || "").trim());
   }
 
-  function matchesPlatformFilter(movie, selectedPlat) {
+  function isDvdOnlyItem(item) {
+    if (!item) return false;
+    const plat = String(item.platform || "").trim();
+    const hasStreaming = Boolean(plat) && !/^dvds?(?:\s+only)?$/i.test(plat);
+    return isMovieOnDvd(item) && !hasStreaming;
+  }
+
+  function matchesPlatformFilter(item, selectedPlat) {
     if (!selectedPlat || selectedPlat === "ALL") return true;
-    if (selectedPlat === DVD_FILTER_VALUE) return isMovieOnDvd(movie);
-    return (movie.platform || "") === selectedPlat;
+    if (selectedPlat === DVD_FILTER_VALUE) return isMovieOnDvd(item);
+    if (selectedPlat === DVD_ONLY_VALUE) return isDvdOnlyItem(item);
+    return (item.platform || "") === selectedPlat;
+  }
+
+  function getShowBucket(show) {
+    return MovieStorage.normalizeShowBucket(show && show.bucket);
+  }
+
+  function formatShowBucketLabel(bucketKey) {
+    return bucketKey === "extra" ? "Extra" : "Primary";
   }
 
   function getMovieList(movie) {
@@ -662,40 +695,82 @@
     });
 
     const platforms = state.platforms || MovieStorage.DEFAULT_PLATFORMS;
-    const moviePlatFilterSelects = [el.pickPlatformFilter, el.libraryPlatformFilter, el.watchedPlatformFilter];
-    const hasDvdInPlatforms = platforms.some((p) => /^dvds?$/i.test(p));
-    moviePlatFilterSelects.forEach((sel) => {
+    const streamingPlatforms = platforms.filter((p) => !/^dvds?(?:\s+only)?$/i.test(p));
+    const allPlatFilterSelects = [el.pickPlatformFilter, el.libraryPlatformFilter, el.watchedPlatformFilter, el.showsPlatformFilter].filter(Boolean);
+    allPlatFilterSelects.forEach((sel) => {
       const prev = sel === el.pickPlatformFilter ? pickPlatform : (sel.value || "ALL");
-      const platOptions = platforms
-        .filter((p) => !/^dvds?$/i.test(p))
+      const platOptions = streamingPlatforms
         .map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`)
         .join("");
       sel.innerHTML = `<option value="ALL">All Platforms</option>` +
         platOptions +
-        `<option value="${DVD_FILTER_VALUE}">💿 DVDs</option>`;
-      const validValues = ["ALL", DVD_FILTER_VALUE, ...platforms.filter((p) => !/^dvds?$/i.test(p))];
+        `<option value="${DVD_FILTER_VALUE}">💿 DVDs</option>` +
+        `<option value="${DVD_ONLY_VALUE}">💿 DVD Only</option>`;
+      const validValues = ["ALL", DVD_FILTER_VALUE, DVD_ONLY_VALUE, ...streamingPlatforms];
       sel.value = validValues.includes(prev) ? prev : "ALL";
       if (sel === el.pickPlatformFilter) pickPlatform = sel.value;
     });
 
-    if (el.showsPlatformFilter) {
-      const prevShowPlat = el.showsPlatformFilter.value || "ALL";
-      el.showsPlatformFilter.innerHTML = `<option value="ALL">All Platforms</option>` +
-        platforms.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("");
-      el.showsPlatformFilter.value = (prevShowPlat === "ALL" || platforms.includes(prevShowPlat)) ? prevShowPlat : "ALL";
-    }
-
     const platSingleSelects = [
-      { sel: el.moviePlatformInput, emptyLabel: "Platform: Not Set" },
-      { sel: el.showPlatformInput, emptyLabel: "Streaming Platform (optional)" },
-      { sel: el.importDefaultPlatform, emptyLabel: "None / Not Set" }
+      { sel: el.moviePlatformInput, emptyLabel: "Platform: Not Set", includeDvdOnly: true },
+      { sel: el.showPlatformInput, emptyLabel: "Streaming Platform (optional)", includeDvdOnly: true },
+      { sel: el.importDefaultPlatform, emptyLabel: "None / Not Set", includeDvdOnly: false }
     ];
-    platSingleSelects.forEach(({ sel, emptyLabel }) => {
+    platSingleSelects.forEach(({ sel, emptyLabel, includeDvdOnly }) => {
+      if (!sel) return;
       const prev = sel.value || "";
+      const dvdOnlyOpt = includeDvdOnly ? `<option value="${DVD_ONLY_VALUE}">💿 DVD Only</option>` : "";
       sel.innerHTML = `<option value="">${emptyLabel}</option>` +
-        platforms.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("");
-      sel.value = platforms.includes(prev) ? prev : "";
+        streamingPlatforms.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("") +
+        dvdOnlyOpt;
+      const validSingle = ["", ...(includeDvdOnly ? [DVD_ONLY_VALUE] : []), ...streamingPlatforms];
+      sel.value = validSingle.includes(prev) ? prev : "";
     });
+  }
+
+  function updatePickFiltersBadge() {
+    if (!el.pickFiltersBadge) return;
+    let activeCount = 0;
+    if (pickCategories.length > 0) activeCount += 1;
+    if (pickPlatform !== "ALL") activeCount += 1;
+    if (pickFilterMode !== "all") activeCount += 1;
+    if (activeCount > 0) {
+      el.pickFiltersBadge.textContent = `${activeCount} active`;
+      el.pickFiltersBadge.classList.remove("hidden");
+    } else {
+      el.pickFiltersBadge.textContent = "";
+      el.pickFiltersBadge.classList.add("hidden");
+    }
+  }
+
+  function updateLibraryToolsBadge() {
+    if (!el.libraryToolsBadge) return;
+    let activeCount = 0;
+    if (el.libraryCatFilter && el.libraryCatFilter.value !== "ALL") activeCount += 1;
+    if (el.libraryPlatformFilter && el.libraryPlatformFilter.value !== "ALL") activeCount += 1;
+    if (el.libraryReqFilter && el.libraryReqFilter.value !== "all") activeCount += 1;
+    if (el.librarySort && el.librarySort.value !== "az") activeCount += 1;
+    if (activeCount > 0) {
+      el.libraryToolsBadge.textContent = `${activeCount} active`;
+      el.libraryToolsBadge.classList.remove("hidden");
+    } else {
+      el.libraryToolsBadge.textContent = "";
+      el.libraryToolsBadge.classList.add("hidden");
+    }
+  }
+
+  function setPickFiltersOpen(isOpen) {
+    pickFiltersOpen = Boolean(isOpen);
+    if (el.pickFiltersShelf) el.pickFiltersShelf.classList.toggle("hidden", !pickFiltersOpen);
+    if (el.btnPickFiltersToggle) el.btnPickFiltersToggle.setAttribute("aria-expanded", String(pickFiltersOpen));
+    scheduleScrollArrowsUpdate();
+  }
+
+  function setLibraryToolsOpen(isOpen) {
+    libraryToolsOpen = Boolean(isOpen);
+    if (el.libraryToolsShelf) el.libraryToolsShelf.classList.toggle("hidden", !libraryToolsOpen);
+    if (el.btnLibraryToolsToggle) el.btnLibraryToolsToggle.setAttribute("aria-expanded", String(libraryToolsOpen));
+    scheduleScrollArrowsUpdate();
   }
 
   function renderPickSection() {
@@ -729,6 +804,7 @@
       ? `1 unwatched movie ready in ${listName}${catSummary}`
       : `${pool.length} unwatched movies ready in ${listName}${catSummary}`;
     el.poolCountText.textContent = label;
+    updatePickFiltersBadge();
     el.btnRoll.disabled = isRolling || pool.length === 0;
 
     if (!isRolling) {
@@ -892,6 +968,7 @@
 
     el.libraryEmpty.classList.toggle("hidden", list.length > 0);
     el.libraryList.innerHTML = list.map((m) => renderMovieCard(m, false, isSearching)).join("");
+    updateLibraryToolsBadge();
   }
 
   function renderWatchedSection() {
@@ -943,33 +1020,65 @@
   /* ================= SHOWS ================= */
   function renderShowsSection() {
     const shows = Array.isArray(state.shows) ? state.shows : [];
+    const primaryCount = shows.filter((s) => getShowBucket(s) === "primary").length;
+    const extraCount = shows.filter((s) => getShowBucket(s) === "extra").length;
+    if (el.showsCountPrimary) el.showsCountPrimary.textContent = primaryCount;
+    if (el.showsCountExtra) el.showsCountExtra.textContent = extraCount;
+    if (el.showsBucketSwitcher) {
+      el.showsBucketSwitcher.querySelectorAll("[data-shows-bucket]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.showsBucket === showsBucketView);
+      });
+    }
+
     const search = el.showsSearch.value.trim();
+    const isSearching = Boolean(search);
     const plat = el.showsPlatformFilter.value || "ALL";
 
-    const list = shows
-      .filter((s) => (plat === "ALL" ? true : (s.platform || "") === plat))
+    // When searching, search across BOTH Primary & Extra buckets automatically
+    const scopedShows = isSearching
+      ? shows
+      : shows.filter((s) => getShowBucket(s) === showsBucketView);
+
+    const list = scopedShows
+      .filter((s) => matchesPlatformFilter(s, plat))
       .filter((s) => matchesTitleSearch(s.title, search))
       .sort((a, b) => compareTitlesAlphabetical(a.title, b.title, el.showsSort ? el.showsSort.value : "az"));
 
     if (el.showsCountPill) {
-      const total = shows.length;
-      const word = total === 1 ? "show" : "shows";
-      const isFiltered = Boolean(search || plat !== "ALL");
-      el.showsCountPill.textContent = isFiltered
-        ? `${list.length} of ${total} ${word}`
-        : `${total} ${word}`;
+      const totalAll = shows.length;
+      const bucketTotal = scopedShows.length;
+      const word = totalAll === 1 ? "show" : "shows";
+      if (isSearching) {
+        el.showsCountPill.textContent = `${list.length} of ${totalAll} ${word}`;
+      } else if (plat !== "ALL") {
+        el.showsCountPill.textContent = `${list.length} of ${bucketTotal} in ${formatShowBucketLabel(showsBucketView)}`;
+      } else {
+        el.showsCountPill.textContent = `${totalAll} ${word}`;
+      }
     }
 
     el.showsEmpty.classList.toggle("hidden", list.length > 0);
     el.showsList.innerHTML = list
-      .map((show) => `
+      .map((show) => {
+        const badges = [];
+        if (isSearching) {
+          badges.push(`<span class="badge badge-list">${getShowBucket(show) === "extra" ? "🎞️ Extra" : "📺 Primary"}</span>`);
+        }
+        if (show.platform) {
+          badges.push(`<span class="badge badge-platform">📡 ${escapeHtml(show.platform)}</span>`);
+        }
+        if (isMovieOnDvd(show)) {
+          badges.push(`<span class="badge badge-dvd">💿 DVD</span>`);
+        }
+        const badgesHtml = badges.length ? `<div class="show-platform-wrap">${badges.join("")}</div>` : "";
+        return `
         <article class="show-row">
           <div class="show-info show-info-stack">
             <div class="show-title-line">
               <h3 class="show-title">${escapeHtml(show.title)}</h3>
               <button class="show-edit-btn" data-show-action="edit" data-id="${show.id}" type="button" aria-label="Edit ${escapeHtml(show.title)}" title="Edit or delete show">✏️</button>
             </div>
-            ${show.platform ? `<div class="show-platform-wrap"><span class="badge badge-platform">📡 ${escapeHtml(show.platform)}</span></div>` : ""}
+            ${badgesHtml}
           </div>
           <div class="show-counters">
             <div class="stepper-group">
@@ -990,13 +1099,35 @@
             </div>
           </div>
         </article>
-      `)
+      `;
+      })
       .join("");
   }
 
   function hideShowDuplicateAlert() {
     if (el.showDuplicateAlert) {
       el.showDuplicateAlert.classList.add("hidden");
+    }
+  }
+
+  function setModalShowBucketSegment(bucketVal) {
+    modalShowBucketValue = bucketVal === "extra" ? "extra" : "primary";
+    if (el.showBucketSegment) {
+      el.showBucketSegment.querySelectorAll(".seg-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.bucketValue === modalShowBucketValue);
+      });
+    }
+  }
+
+  function setModalShowDvdSegment(val) {
+    modalShowDvdValue = Boolean(val);
+    if (el.showDvdSegment) {
+      el.showDvdSegment.querySelectorAll(".seg-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.dvdValue === String(modalShowDvdValue));
+      });
+    }
+    if (!modalShowDvdValue && el.showPlatformInput && el.showPlatformInput.value === DVD_ONLY_VALUE) {
+      el.showPlatformInput.value = "";
     }
   }
 
@@ -1008,6 +1139,8 @@
     el.showIdInput.value = "";
     el.showTitleInput.value = "";
     el.showPlatformInput.value = "";
+    setModalShowBucketSegment(showsBucketView);
+    setModalShowDvdSegment(false);
     el.showSeasonInput.value = 1;
     el.showEpisodeInput.value = 1;
     openModal(el.modalShow);
@@ -1023,7 +1156,10 @@
     if (el.btnDeleteShow) el.btnDeleteShow.classList.remove("hidden");
     el.showIdInput.value = show.id;
     el.showTitleInput.value = show.title;
-    el.showPlatformInput.value = show.platform || "";
+    const onDvd = isMovieOnDvd(show);
+    el.showPlatformInput.value = (!show.platform && onDvd) ? DVD_ONLY_VALUE : (show.platform || "");
+    setModalShowBucketSegment(getShowBucket(show));
+    setModalShowDvdSegment(onDvd);
     el.showSeasonInput.value = show.season;
     el.showEpisodeInput.value = show.episode;
     openModal(el.modalShow);
@@ -1093,6 +1229,9 @@
         btn.classList.toggle("active", btn.dataset.dvdValue === String(modalDvdValue));
       });
     }
+    if (!modalDvdValue && el.moviePlatformInput && el.moviePlatformInput.value === DVD_ONLY_VALUE) {
+      el.moviePlatformInput.value = "";
+    }
   }
 
   function hideDuplicateAlert() {
@@ -1155,9 +1294,10 @@
     el.movieIdInput.value = movie.id;
     el.movieTitleInput.value = movie.title;
     el.movieCategoryInput.value = movie.category;
-    el.moviePlatformInput.value = movie.platform || "";
+    const onDvd = isMovieOnDvd(movie);
+    el.moviePlatformInput.value = (!movie.platform && onDvd) ? DVD_ONLY_VALUE : (movie.platform || "");
     setModalListSegment(getMovieList(movie));
-    setModalDvdSegment(isMovieOnDvd(movie));
+    setModalDvdSegment(onDvd);
     setModalFilterSegment(movie.requiresFilter);
     openModal(el.modalMovie);
   }
@@ -1585,6 +1725,14 @@
     });
   }
 
+  if (el.moviePlatformInput) {
+    el.moviePlatformInput.addEventListener("change", () => {
+      if (el.moviePlatformInput.value === DVD_ONLY_VALUE) {
+        setModalDvdSegment(true);
+      }
+    });
+  }
+
   if (el.movieDvdSegment) {
     el.movieDvdSegment.addEventListener("click", (e) => {
       const btn = e.target.closest(".seg-btn");
@@ -1603,7 +1751,10 @@
     e.preventDefault();
     const title = el.movieTitleInput.value.trim();
     const category = el.movieCategoryInput.value;
-    const platform = el.moviePlatformInput.value || "";
+    const rawPlatform = el.moviePlatformInput.value || "";
+    const isDvdOnlySelected = rawPlatform === DVD_ONLY_VALUE;
+    const platform = isDvdOnlySelected ? "" : rawPlatform;
+    const onDvd = isDvdOnlySelected ? true : modalDvdValue;
     if (!title) return;
 
     const editId = el.movieIdInput.value;
@@ -1619,7 +1770,9 @@
         state.shows.push({
           id: MovieStorage.createId("sh"),
           title,
+          bucket: "primary",
           platform,
+          onDvd,
           season: 1,
           episode: 1,
           updatedAt: new Date().toISOString()
@@ -1649,7 +1802,7 @@
         movie.list = modalListValue;
         movie.category = category;
         movie.platform = platform;
-        movie.onDvd = modalDvdValue;
+        movie.onDvd = onDvd;
         movie.requiresFilter = modalFilterValue;
         movie.isSample = false;
       }
@@ -1661,7 +1814,7 @@
         list: modalListValue,
         category,
         platform,
-        onDvd: modalDvdValue,
+        onDvd,
         requiresFilter: modalFilterValue,
         watched: false,
         watchedAt: null,
@@ -1788,7 +1941,9 @@
         state.shows.push({
           id: MovieStorage.createId("sh"),
           title: item.title,
+          bucket: "primary",
           platform: item.platform || "",
+          onDvd: Boolean(item.onDvd),
           season: 1,
           episode: 1,
           updatedAt: new Date().toISOString()
@@ -2074,7 +2229,48 @@
   });
 
 
+  // Collapsible Shelves (Pick Filters & Library Tools)
+  if (el.btnPickFiltersToggle) {
+    el.btnPickFiltersToggle.addEventListener("click", () => setPickFiltersOpen(!pickFiltersOpen));
+  }
+  if (el.btnLibraryToolsToggle) {
+    el.btnLibraryToolsToggle.addEventListener("click", () => setLibraryToolsOpen(!libraryToolsOpen));
+  }
+
   // Shows Tab events
+  if (el.showsBucketSwitcher) {
+    el.showsBucketSwitcher.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-shows-bucket]");
+      if (!btn) return;
+      showsBucketView = btn.dataset.showsBucket === "extra" ? "extra" : "primary";
+      renderShowsSection();
+    });
+  }
+
+  if (el.showBucketSegment) {
+    el.showBucketSegment.addEventListener("click", (e) => {
+      const btn = e.target.closest(".seg-btn");
+      if (!btn) return;
+      setModalShowBucketSegment(btn.dataset.bucketValue);
+    });
+  }
+
+  if (el.showPlatformInput) {
+    el.showPlatformInput.addEventListener("change", () => {
+      if (el.showPlatformInput.value === DVD_ONLY_VALUE) {
+        setModalShowDvdSegment(true);
+      }
+    });
+  }
+
+  if (el.showDvdSegment) {
+    el.showDvdSegment.addEventListener("click", (e) => {
+      const btn = e.target.closest(".seg-btn");
+      if (!btn) return;
+      setModalShowDvdSegment(btn.dataset.dvdValue === "true");
+    });
+  }
+
   if (el.btnOpenAddShow) {
     el.btnOpenAddShow.addEventListener("click", openAddShowModal);
   }
@@ -2127,7 +2323,11 @@
     if (!Array.isArray(state.shows)) state.shows = [];
     const id = el.showIdInput.value;
     const title = el.showTitleInput.value.trim();
-    const platform = el.showPlatformInput.value || "";
+    const rawPlatform = el.showPlatformInput.value || "";
+    const isDvdOnlySelected = rawPlatform === DVD_ONLY_VALUE;
+    const platform = isDvdOnlySelected ? "" : rawPlatform;
+    const onDvd = isDvdOnlySelected ? true : modalShowDvdValue;
+    const bucket = modalShowBucketValue === "extra" ? "extra" : "primary";
     const season = Math.max(1, parseInt(el.showSeasonInput.value, 10) || 1);
     const episode = Math.max(1, parseInt(el.showEpisodeInput.value, 10) || 1);
     if (!title) return;
@@ -2135,7 +2335,8 @@
     const dupShow = state.shows.find((s) => s.id !== id && s.title.trim().toLowerCase() === title.toLowerCase());
     if (dupShow) {
       if (el.showDuplicateAlert && el.showDuplicateMsg) {
-        el.showDuplicateMsg.innerHTML = `<strong>"${escapeHtml(dupShow.title)}"</strong> is already in your Shows list (S${dupShow.season} E${dupShow.episode}).`;
+        const dupBucketLabel = formatShowBucketLabel(getShowBucket(dupShow));
+        el.showDuplicateMsg.innerHTML = `<strong>"${escapeHtml(dupShow.title)}"</strong> is already in <strong>${dupBucketLabel}</strong> Shows (S${dupShow.season} E${dupShow.episode}).`;
         el.showDuplicateAlert.classList.remove("hidden");
       }
       showToast(`"${dupShow.title}" is already in your shows list.`);
@@ -2148,25 +2349,29 @@
       const show = state.shows.find((s) => s.id === id);
       if (!show) return;
       show.title = title;
+      show.bucket = bucket;
       show.platform = platform;
+      show.onDvd = onDvd;
       show.season = season;
       show.episode = episode;
       show.updatedAt = new Date().toISOString();
       closeModal(el.modalShow);
       saveAndRender();
-      showToast(`Updated "${title}" (S${season} E${episode}).`);
+      showToast(`Updated "${title}" (${formatShowBucketLabel(bucket)} • S${season} E${episode}).`);
     } else {
       state.shows.push({
         id: MovieStorage.createId("sh"),
         title,
+        bucket,
         platform,
+        onDvd,
         season,
         episode,
         updatedAt: new Date().toISOString()
       });
       closeModal(el.modalShow);
       saveAndRender();
-      showToast(`Added "${title}" (S${season} E${episode}).`);
+      showToast(`Added "${title}" to ${formatShowBucketLabel(bucket)} (S${season} E${episode}).`);
     }
   });
 
@@ -2239,7 +2444,7 @@
         showToast("Please enter a platform name.");
         return;
       }
-      if (/^dvds?$/i.test(newName)) {
+      if (/^dvds?(?:\s+only)?$/i.test(newName)) {
         showToast("DVDs is handled by the Own on DVD toggle.");
         return;
       }

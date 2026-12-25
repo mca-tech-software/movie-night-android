@@ -114,7 +114,7 @@ window.MovieImporter = (function () {
         const parts = platSource.split(/[;|]/).map((p) => p.trim()).filter(Boolean);
         const streamingParts = [];
         parts.forEach((p) => {
-          if (/^dvds?$/i.test(p)) {
+          if (/^dvds?(?:\s+only)?$/i.test(p)) {
             onDvd = true;
           } else {
             streamingParts.push(p);
