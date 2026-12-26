@@ -7,8 +7,9 @@
   let activeTab = "pick";
   let pickList = "watchlist";
   let libraryListView = "watchlist";
-  let watchedListFilter = "ALL";
   let pickCategories = [];
+  let libraryGenres = [];
+  let libraryGenreMenuOpen = false;
   let pickPlatform = "ALL";
   let pickFilterMode = "all";
   let currentPickId = null;
@@ -22,7 +23,9 @@
   let modalShowDvdValue = false;
   let pickFiltersOpen = false;
   let libraryToolsOpen = false;
+  let showsToolsOpen = false;
   let activeCatAction = null; // { mode: "rename" | "move" | "remove", cat: string }
+  let selectedMoveMovieIds = new Set();
   let activePlatAction = null; // { mode: "rename", plat: string }
   let deferredInstallPrompt = null;
 
@@ -82,7 +85,10 @@
     btnLibraryToolsToggle: document.getElementById("btn-library-tools-toggle"),
     libraryToolsBadge: document.getElementById("library-tools-badge"),
     libraryToolsShelf: document.getElementById("library-tools-shelf"),
-    libraryCatFilter: document.getElementById("library-cat-filter"),
+    libraryGenreDropdown: document.getElementById("library-genre-dropdown"),
+    btnLibraryGenreToggle: document.getElementById("btn-library-genre-toggle"),
+    libraryGenreLabel: document.getElementById("library-genre-label"),
+    libraryGenreMenu: document.getElementById("library-genre-menu"),
     libraryPlatformFilter: document.getElementById("library-platform-filter"),
     libraryReqFilter: document.getElementById("library-req-filter"),
     librarySort: document.getElementById("library-sort"),
@@ -93,10 +99,8 @@
     watchedProgressText: document.getElementById("watched-progress-text"),
     watchedProgressBar: document.getElementById("watched-progress-bar"),
     btnOpenReset: document.getElementById("btn-open-reset"),
-    watchedListSwitcher: document.getElementById("watched-list-switcher"),
     watchedSearch: document.getElementById("watched-search"),
     watchedCatFilter: document.getElementById("watched-cat-filter"),
-    watchedPlatformFilter: document.getElementById("watched-platform-filter"),
     watchedList: document.getElementById("watched-list"),
     watchedEmpty: document.getElementById("watched-empty"),
 
@@ -104,8 +108,11 @@
     showsBucketSwitcher: document.getElementById("shows-bucket-switcher"),
     showsCountPrimary: document.getElementById("shows-count-primary"),
     showsCountExtra: document.getElementById("shows-count-extra"),
+    btnShowsToolsToggle: document.getElementById("btn-shows-tools-toggle"),
+    showsToolsBadge: document.getElementById("shows-tools-badge"),
+    showsToolsShelf: document.getElementById("shows-tools-shelf"),
     btnOpenAddShow: document.getElementById("btn-open-add-show"),
-    showsPlatformFilter: document.getElementById("shows-platform-filter"),
+    showsGenreFilter: document.getElementById("shows-genre-filter"),
     showsSort: document.getElementById("shows-sort"),
     showsSearch: document.getElementById("shows-search"),
     showsList: document.getElementById("shows-list"),
@@ -119,6 +126,7 @@
     showDuplicateAlert: document.getElementById("show-duplicate-alert"),
     showDuplicateMsg: document.getElementById("show-duplicate-msg"),
     showBucketSegment: document.getElementById("show-bucket-segment"),
+    showGenreInput: document.getElementById("show-genre-input"),
     showPlatformInput: document.getElementById("show-platform-input"),
     showDvdSegment: document.getElementById("show-dvd-segment"),
     showSeasonInput: document.getElementById("show-season-input"),
@@ -190,7 +198,7 @@
   };
 
   /* ================= MANUAL USER-APPROVED PWA UPDATES ================= */
-  const APP_VERSION = "v17";
+  const APP_VERSION = "v18";
   let swRegistration = null;
   let waitingWorker = null;
   let updateBannerDismissed = false;
@@ -678,14 +686,87 @@
     scheduleScrollArrowsUpdate();
   }
 
+  function renderLibraryGenreMenu() {
+    if (!el.libraryGenreMenu || !el.libraryGenreLabel) return;
+    libraryGenres = libraryGenres.filter((g) => state.categories.includes(g));
+    const isSearching = Boolean(el.librarySearch && el.librarySearch.value.trim());
+    const baseMovies = isSearching
+      ? state.movies
+      : state.movies.filter((m) => !m.watched && getMovieList(m) === libraryListView);
+
+    const totalCount = baseMovies.length;
+    const isAll = libraryGenres.length === 0;
+    const selectedTotal = isAll
+      ? totalCount
+      : baseMovies.filter((m) => libraryGenres.includes(m.category)).length;
+
+    if (isAll) {
+      el.libraryGenreLabel.textContent = `All Genres (${totalCount})`;
+    } else if (libraryGenres.length === 1) {
+      el.libraryGenreLabel.textContent = `${libraryGenres[0]} (${selectedTotal})`;
+    } else {
+      el.libraryGenreLabel.textContent = `${libraryGenres.length} Genres (${selectedTotal})`;
+    }
+
+    const itemsHtml = state.categories
+      .map((g) => {
+        const cnt = baseMovies.filter((m) => m.category === g).length;
+        const checked = libraryGenres.includes(g);
+        return `
+          <label class="multi-select-option">
+            <span class="multi-select-option-left">
+              <input type="checkbox" value="${escapeHtml(g)}" ${checked ? "checked" : ""} />
+              <span>${escapeHtml(g)}</span>
+            </span>
+            <span class="multi-select-count">(${cnt})</span>
+          </label>
+        `;
+      })
+      .join("");
+
+    el.libraryGenreMenu.innerHTML = `
+      <label class="multi-select-option multi-select-all">
+        <span class="multi-select-option-left">
+          <input type="checkbox" value="ALL" ${isAll ? "checked" : ""} />
+          <strong>All Genres</strong>
+        </span>
+        <span class="multi-select-count">(${totalCount})</span>
+      </label>
+      <div class="multi-select-divider"></div>
+      ${itemsHtml}
+    `;
+  }
+
   function renderCategorySelects() {
-    const filterSelects = [el.libraryCatFilter, el.watchedCatFilter];
-    filterSelects.forEach((sel) => {
-      const prev = sel.value || "ALL";
-      sel.innerHTML = `<option value="ALL">All Categories</option>` +
-        state.categories.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
-      sel.value = state.categories.includes(prev) ? prev : "ALL";
-    });
+    // Watched tab genre dropdown with live watched counts per genre
+    if (el.watchedCatFilter) {
+      const prevWatched = el.watchedCatFilter.value || "ALL";
+      const watchedMovies = state.movies.filter((m) => m.watched);
+      el.watchedCatFilter.innerHTML =
+        `<option value="ALL">All Genres (${watchedMovies.length})</option>` +
+        state.categories
+          .map((c) => {
+            const cnt = watchedMovies.filter((m) => m.category === c).length;
+            return `<option value="${escapeHtml(c)}">${escapeHtml(c)} (${cnt})</option>`;
+          })
+          .join("");
+      el.watchedCatFilter.value = state.categories.includes(prevWatched) ? prevWatched : "ALL";
+    }
+
+    // Shows tab genre filter + Add/Edit Show genre dropdown
+    const showGenres = state.categories.filter((c) => !MovieImporter.isShowCategory(c));
+    if (el.showsGenreFilter) {
+      const prevShowGenre = el.showsGenreFilter.value || "ALL";
+      el.showsGenreFilter.innerHTML = `<option value="ALL">All Genres</option>` +
+        showGenres.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join("");
+      el.showsGenreFilter.value = (prevShowGenre === "ALL" || showGenres.includes(prevShowGenre)) ? prevShowGenre : "ALL";
+    }
+    if (el.showGenreInput) {
+      const prevShowInput = el.showGenreInput.value || "";
+      el.showGenreInput.innerHTML = `<option value="">Genre (optional)</option>` +
+        showGenres.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join("");
+      el.showGenreInput.value = showGenres.includes(prevShowInput) ? prevShowInput : "";
+    }
 
     const singleSelects = [el.movieCategoryInput, el.importDefaultCat];
     singleSelects.forEach((sel) => {
@@ -696,7 +777,7 @@
 
     const platforms = state.platforms || MovieStorage.DEFAULT_PLATFORMS;
     const streamingPlatforms = platforms.filter((p) => !/^dvds?(?:\s+only)?$/i.test(p));
-    const allPlatFilterSelects = [el.pickPlatformFilter, el.libraryPlatformFilter, el.watchedPlatformFilter, el.showsPlatformFilter].filter(Boolean);
+    const allPlatFilterSelects = [el.pickPlatformFilter, el.libraryPlatformFilter].filter(Boolean);
     allPlatFilterSelects.forEach((sel) => {
       const prev = sel === el.pickPlatformFilter ? pickPlatform : (sel.value || "ALL");
       const platOptions = streamingPlatforms
@@ -746,7 +827,7 @@
   function updateLibraryToolsBadge() {
     if (!el.libraryToolsBadge) return;
     let activeCount = 0;
-    if (el.libraryCatFilter && el.libraryCatFilter.value !== "ALL") activeCount += 1;
+    if (libraryGenres.length > 0) activeCount += 1;
     if (el.libraryPlatformFilter && el.libraryPlatformFilter.value !== "ALL") activeCount += 1;
     if (el.libraryReqFilter && el.libraryReqFilter.value !== "all") activeCount += 1;
     if (el.librarySort && el.librarySort.value !== "az") activeCount += 1;
@@ -756,6 +837,21 @@
     } else {
       el.libraryToolsBadge.textContent = "";
       el.libraryToolsBadge.classList.add("hidden");
+    }
+  }
+
+  function updateShowsToolsBadge() {
+    if (!el.showsToolsBadge) return;
+    let activeCount = 0;
+    if (el.showsSearch && el.showsSearch.value.trim()) activeCount += 1;
+    if (el.showsGenreFilter && el.showsGenreFilter.value !== "ALL") activeCount += 1;
+    if (el.showsSort && el.showsSort.value !== "az") activeCount += 1;
+    if (activeCount > 0) {
+      el.showsToolsBadge.textContent = `${activeCount} active`;
+      el.showsToolsBadge.classList.remove("hidden");
+    } else {
+      el.showsToolsBadge.textContent = "";
+      el.showsToolsBadge.classList.add("hidden");
     }
   }
 
@@ -770,6 +866,20 @@
     libraryToolsOpen = Boolean(isOpen);
     if (el.libraryToolsShelf) el.libraryToolsShelf.classList.toggle("hidden", !libraryToolsOpen);
     if (el.btnLibraryToolsToggle) el.btnLibraryToolsToggle.setAttribute("aria-expanded", String(libraryToolsOpen));
+    if (!libraryToolsOpen) setLibraryGenreMenuOpen(false);
+    scheduleScrollArrowsUpdate();
+  }
+
+  function setLibraryGenreMenuOpen(isOpen) {
+    libraryGenreMenuOpen = Boolean(isOpen);
+    if (el.libraryGenreMenu) el.libraryGenreMenu.classList.toggle("hidden", !libraryGenreMenuOpen);
+    if (el.btnLibraryGenreToggle) el.btnLibraryGenreToggle.setAttribute("aria-expanded", String(libraryGenreMenuOpen));
+  }
+
+  function setShowsToolsOpen(isOpen) {
+    showsToolsOpen = Boolean(isOpen);
+    if (el.showsToolsShelf) el.showsToolsShelf.classList.toggle("hidden", !showsToolsOpen);
+    if (el.btnShowsToolsToggle) el.btnShowsToolsToggle.setAttribute("aria-expanded", String(showsToolsOpen));
     scheduleScrollArrowsUpdate();
   }
 
@@ -779,7 +889,7 @@
     const isAllSelected = pickCategories.length === 0;
 
     const pillsHtml = [
-      `<button class="pill ${isAllSelected ? "active" : ""}" data-cat="ALL" type="button" aria-pressed="${isAllSelected}">All Categories</button>`,
+      `<button class="pill ${isAllSelected ? "active" : ""}" data-cat="ALL" type="button" aria-pressed="${isAllSelected}">All Genres</button>`,
       ...pickableCategories.map((cat) => {
         const active = pickCategories.includes(cat);
         return `<button class="pill ${active ? "active" : ""}" data-cat="${escapeHtml(cat)}" type="button" aria-pressed="${active}">${escapeHtml(cat)}</button>`;
@@ -917,46 +1027,49 @@
       });
     }
 
+    renderLibraryGenreMenu();
     const search = el.librarySearch.value.trim();
     const isSearching = Boolean(search);
-    const cat = el.libraryCatFilter.value || "ALL";
     const req = el.libraryReqFilter.value || "all";
     const plat = el.libraryPlatformFilter.value || "ALL";
 
-    // When searching, search across BOTH Watch List and Extra Movies automatically
+    // When searching, search across Watch List, Extra Movies, AND Watched simultaneously
     const listMovies = isSearching
       ? state.movies
       : state.movies.filter((m) => getMovieList(m) === libraryListView);
-    const categoryMovies = listMovies.filter((m) => (cat === "ALL" ? true : m.category === cat));
-    const totalInCat = categoryMovies.length;
-    const watchedInCat = categoryMovies.filter((m) => m.watched).length;
-    const unwatchedInCat = totalInCat - watchedInCat;
-    const watchedPct = totalInCat ? Math.round((watchedInCat / totalInCat) * 100) : 0;
+    const genreMovies = listMovies.filter((m) =>
+      libraryGenres.length === 0 ? true : libraryGenres.includes(m.category)
+    );
+    const totalInScope = genreMovies.length;
+    const watchedInScope = genreMovies.filter((m) => m.watched).length;
+    const unwatchedInScope = totalInScope - watchedInScope;
+    const watchedPct = totalInScope ? Math.round((watchedInScope / totalInScope) * 100) : 0;
 
-    const list = categoryMovies
-      .filter((m) => !m.watched)
+    const list = genreMovies
+      .filter((m) => (isSearching ? true : !m.watched))
       .filter((m) => matchesPlatformFilter(m, plat))
       .filter((m) => (req === "all" ? true : req === "requires-filter" ? m.requiresFilter : !m.requiresFilter))
       .filter((m) => matchesTitleSearch(m.title, search))
       .sort((a, b) => compareTitlesAlphabetical(a.title, b.title, el.librarySort ? el.librarySort.value : "az"));
 
     if (el.libraryCategoryStats) {
-      const listName = isSearching ? "Watch List & Extra Movies" : formatListLabel(libraryListView);
-      const scopeLabel = cat === "ALL" ? `${listName} • All Categories` : `${listName} • ${cat}`;
-      const movieWord = totalInCat === 1 ? "movie" : "movies";
-      const extraFilterActive = Boolean(isSearching || plat !== "ALL" || req !== "all");
+      const listName = isSearching ? "Watch List, Extra & Watched" : formatListLabel(libraryListView);
+      const genreLabel = libraryGenres.length === 0 ? "All Genres" : libraryGenres.join(", ");
+      const scopeLabel = `${listName} • ${genreLabel}`;
+      const movieWord = totalInScope === 1 ? "movie" : "movies";
+      const extraFilterActive = Boolean(isSearching || plat !== "ALL" || req !== "all" || libraryGenres.length > 0);
       const filterNote = isSearching
-        ? `<div class="library-stats-note">Found ${list.length} unwatched match${list.length === 1 ? "" : "es"} across Watch List &amp; Extra Movies</div>`
+        ? `<div class="library-stats-note">Found ${list.length} match${list.length === 1 ? "" : "es"} across Watch List, Extra &amp; Watched</div>`
         : (extraFilterActive
-          ? `<div class="library-stats-note">Showing ${list.length} of ${unwatchedInCat} unwatched with active filters</div>`
+          ? `<div class="library-stats-note">Showing ${list.length} of ${unwatchedInScope} unwatched with active filters</div>`
           : "");
       el.libraryCategoryStats.innerHTML = `
         <div class="library-stats-top">
           <span class="library-stats-title">${escapeHtml(scopeLabel)}</span>
           <div class="library-stats-counts">
-            <span class="stat-chip">${totalInCat} ${movieWord}</span>
-            <span class="stat-chip stat-chip-watched">✅ ${watchedInCat} watched</span>
-            <span class="stat-chip stat-chip-left">${unwatchedInCat} left</span>
+            <span class="stat-chip">${totalInScope} ${movieWord}</span>
+            <span class="stat-chip stat-chip-watched">✅ ${watchedInScope} watched</span>
+            <span class="stat-chip stat-chip-left">${unwatchedInScope} left</span>
           </div>
         </div>
         <div class="progress-track library-stats-progress" aria-hidden="true">
@@ -971,49 +1084,54 @@
     updateLibraryToolsBadge();
   }
 
+  function renderWatchedCompactRow(movie) {
+    const listPill = getMovieList(movie) === "extra" ? "🎞️ Extra" : "🍿 Watch List";
+    return `
+      <article class="watched-compact-row">
+        <div class="watched-compact-info">
+          <h3 class="watched-compact-title">${escapeHtml(movie.title)}</h3>
+          <div class="watched-compact-pills">
+            <span class="badge badge-list">${listPill}</span>
+            <span class="badge badge-category">${escapeHtml(movie.category)}</span>
+          </div>
+        </div>
+        <button class="btn btn-secondary watched-undo-btn" data-action="unwatch" data-id="${movie.id}" type="button" title="Move back to unwatched" aria-label="Move ${escapeHtml(movie.title)} back to unwatched">↩</button>
+      </article>
+    `;
+  }
+
   function renderWatchedSection() {
-    if (el.watchedListSwitcher) {
-      el.watchedListSwitcher.querySelectorAll("[data-watched-list]").forEach((btn) => {
-        btn.classList.toggle("active", btn.dataset.watchedList === watchedListFilter);
-      });
-    }
-
     const search = el.watchedSearch.value.trim();
-    const cat = el.watchedCatFilter.value || "ALL";
-    const plat = el.watchedPlatformFilter.value || "ALL";
+    const genre = el.watchedCatFilter ? (el.watchedCatFilter.value || "ALL") : "ALL";
 
-    const listScopedAll = watchedListFilter === "ALL"
+    const allWatched = state.movies.filter((m) => m.watched);
+    const scopedMovies = genre === "ALL"
       ? state.movies
-      : state.movies.filter((m) => getMovieList(m) === watchedListFilter);
-    const watchedInList = listScopedAll.filter((m) => m.watched);
-    const scopedMovies = cat === "ALL"
-      ? listScopedAll
-      : listScopedAll.filter((m) => m.category === cat);
+      : state.movies.filter((m) => m.category === genre);
     const scopedWatched = scopedMovies.filter((m) => m.watched);
     const total = scopedMovies.length;
     const pct = total ? Math.round((scopedWatched.length / total) * 100) : 0;
 
-    const listPrefix = watchedListFilter === "ALL" ? "" : `${formatListLabel(watchedListFilter)} • `;
-    if (cat === "ALL") {
-      el.watchedProgressText.textContent = `${listPrefix}${scopedWatched.length} of ${total} movies watched (${pct}%)`;
-      el.btnOpenReset.textContent = "🔄 Reset Watched…";
-    } else {
-      el.watchedProgressText.textContent = `${listPrefix}${scopedWatched.length} of ${total} ${cat} watched (${pct}%)`;
-      el.btnOpenReset.textContent = scopedWatched.length > 0
-        ? `🔄 Reset ${cat} (${scopedWatched.length})…`
-        : "🔄 Reset Watched…";
-    }
-    el.watchedProgressBar.style.width = `${pct}%`;
-    el.btnOpenReset.disabled = state.movies.filter((m) => m.watched).length === 0;
-
-    const list = watchedInList
-      .filter((m) => (cat === "ALL" ? true : m.category === cat))
-      .filter((m) => matchesPlatformFilter(m, plat))
+    const list = allWatched
+      .filter((m) => (genre === "ALL" ? true : m.category === genre))
       .filter((m) => matchesTitleSearch(m.title, search))
       .sort((a, b) => (b.watchedAt || "").localeCompare(a.watchedAt || ""));
 
+    if (genre === "ALL") {
+      el.watchedProgressText.textContent = search
+        ? `${list.length} of ${allWatched.length} watched matched`
+        : `${allWatched.length} of ${total} watched (${pct}%)`;
+    } else {
+      el.watchedProgressText.textContent = search
+        ? `${list.length} of ${scopedWatched.length} ${genre} watched`
+        : `${scopedWatched.length} ${genre} watched (${pct}% of ${total})`;
+    }
+    el.watchedProgressBar.style.width = `${pct}%`;
+    el.btnOpenReset.textContent = "🔄 Reset";
+    el.btnOpenReset.disabled = allWatched.length === 0;
+
     el.watchedEmpty.classList.toggle("hidden", list.length > 0);
-    el.watchedList.innerHTML = list.map((m) => renderMovieCard(m, true)).join("");
+    el.watchedList.innerHTML = list.map((m) => renderWatchedCompactRow(m)).join("");
   }
 
 
@@ -1032,7 +1150,7 @@
 
     const search = el.showsSearch.value.trim();
     const isSearching = Boolean(search);
-    const plat = el.showsPlatformFilter.value || "ALL";
+    const genre = el.showsGenreFilter ? (el.showsGenreFilter.value || "ALL") : "ALL";
 
     // When searching, search across BOTH Primary & Extra buckets automatically
     const scopedShows = isSearching
@@ -1040,7 +1158,7 @@
       : shows.filter((s) => getShowBucket(s) === showsBucketView);
 
     const list = scopedShows
-      .filter((s) => matchesPlatformFilter(s, plat))
+      .filter((s) => (genre === "ALL" ? true : (s.genre || "") === genre))
       .filter((s) => matchesTitleSearch(s.title, search))
       .sort((a, b) => compareTitlesAlphabetical(a.title, b.title, el.showsSort ? el.showsSort.value : "az"));
 
@@ -1050,12 +1168,14 @@
       const word = totalAll === 1 ? "show" : "shows";
       if (isSearching) {
         el.showsCountPill.textContent = `${list.length} of ${totalAll} ${word}`;
-      } else if (plat !== "ALL") {
+      } else if (genre !== "ALL") {
         el.showsCountPill.textContent = `${list.length} of ${bucketTotal} in ${formatShowBucketLabel(showsBucketView)}`;
       } else {
         el.showsCountPill.textContent = `${totalAll} ${word}`;
       }
     }
+
+    updateShowsToolsBadge();
 
     el.showsEmpty.classList.toggle("hidden", list.length > 0);
     el.showsList.innerHTML = list
@@ -1063,6 +1183,9 @@
         const badges = [];
         if (isSearching) {
           badges.push(`<span class="badge badge-list">${getShowBucket(show) === "extra" ? "🎞️ Extra" : "📺 Primary"}</span>`);
+        }
+        if (show.genre) {
+          badges.push(`<span class="badge badge-category">${escapeHtml(show.genre)}</span>`);
         }
         if (show.platform) {
           badges.push(`<span class="badge badge-platform">📡 ${escapeHtml(show.platform)}</span>`);
@@ -1138,6 +1261,7 @@
     if (el.btnDeleteShow) el.btnDeleteShow.classList.add("hidden");
     el.showIdInput.value = "";
     el.showTitleInput.value = "";
+    if (el.showGenreInput) el.showGenreInput.value = "";
     el.showPlatformInput.value = "";
     setModalShowBucketSegment(showsBucketView);
     setModalShowDvdSegment(false);
@@ -1156,6 +1280,7 @@
     if (el.btnDeleteShow) el.btnDeleteShow.classList.remove("hidden");
     el.showIdInput.value = show.id;
     el.showTitleInput.value = show.title;
+    if (el.showGenreInput) el.showGenreInput.value = show.genre || "";
     const onDvd = isMovieOnDvd(show);
     el.showPlatformInput.value = (!show.platform && onDvd) ? DVD_ONLY_VALUE : (show.platform || "");
     setModalShowBucketSegment(getShowBucket(show));
@@ -1170,9 +1295,11 @@
       ? `<button class="badge badge-filter-req badge-clickable" data-action="toggle-filter" data-id="${movie.id}" type="button" title="Tap to toggle filter status">🛡️ Requires Filter</button>`
       : `<button class="badge badge-filter-none badge-clickable" data-action="toggle-filter" data-id="${movie.id}" type="button" title="Tap to toggle filter status">✓ No Filter Needed</button>`;
 
-    const actions = isWatchedView
+    const isWatchedItem = Boolean(isWatchedView || movie.watched);
+    const actions = isWatchedItem
       ? `
         <button class="btn btn-secondary" data-action="unwatch" data-id="${movie.id}" type="button">↩ Put Back in Roll</button>
+        <button class="btn btn-secondary" data-action="edit" data-id="${movie.id}" type="button">✏️ Edit</button>
         <button class="btn btn-ghost" data-action="delete" data-id="${movie.id}" type="button">🗑️</button>
       `
       : `
@@ -1186,7 +1313,8 @@
         <div>
           <h3 class="movie-card-title">${escapeHtml(movie.title)}</h3>
           <div class="movie-card-badges">
-            ${(showListBadge || (isWatchedView && watchedListFilter === "ALL")) ? `<span class="badge badge-list">${getMovieList(movie) === "extra" ? "🎞️ Extra" : "🍿 Watch List"}</span>` : ""}
+            ${showListBadge ? `<span class="badge badge-list">${getMovieList(movie) === "extra" ? "🎞️ Extra" : "🍿 Watch List"}</span>` : ""}
+            ${movie.watched && !isWatchedView ? `<span class="badge badge-watched-tag">✅ Watched</span>` : ""}
             <span class="badge badge-category">${escapeHtml(movie.category)}</span>
             ${movie.platform ? `<span class="badge badge-platform">📡 ${escapeHtml(movie.platform)}</span>` : ""}
             ${isMovieOnDvd(movie) ? `<span class="badge badge-dvd">💿 DVD</span>` : ""}
@@ -1305,7 +1433,10 @@
   function renderCategoriesModalList() {
     el.categoriesManageList.innerHTML = state.categories
       .map((cat, idx) => {
-        const count = state.movies.filter((m) => m.category === cat).length;
+        const catMovies = state.movies
+          .filter((m) => m.category === cat)
+          .sort((a, b) => compareTitlesAlphabetical(a.title, b.title, "az"));
+        const count = catMovies.length;
         const canDelete = state.categories.length > 1;
         const isActionOpen = activeCatAction && activeCatAction.cat === cat;
         const otherCats = state.categories.filter((c) => c !== cat);
@@ -1315,11 +1446,11 @@
           const inputId = `cat-rename-input-${idx}`;
           inlinePanel = `
             <div class="manage-inline-panel">
-              <p class="manage-inline-hint">Rename <strong>${escapeHtml(cat)}</strong> across all movies:</p>
+              <p class="manage-inline-hint">Rename <strong>${escapeHtml(cat)}</strong> across all movies &amp; shows:</p>
               <div class="manage-inline-row">
                 <div class="voice-field-wrap">
                   <input id="${inputId}" class="input cat-rename-input" type="text" value="${escapeHtml(cat)}" autocomplete="off" />
-                  <button type="button" class="voice-btn" data-voice-target="${inputId}" aria-label="Voice input new category name" title="Voice input">🎤</button>
+                  <button type="button" class="voice-btn" data-voice-target="${inputId}" aria-label="Voice input new genre name" title="Voice input">🎤</button>
                 </div>
               </div>
               <div class="manage-inline-btns">
@@ -1328,34 +1459,84 @@
               </div>
             </div>
           `;
-        } else if (isActionOpen && (activeCatAction.mode === "move" || activeCatAction.mode === "remove")) {
-          const isRemove = activeCatAction.mode === "remove";
+        } else if (isActionOpen && activeCatAction.mode === "move") {
           const newInputId = `cat-new-dest-${idx}`;
           const destOptions = [
             ...otherCats.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`),
-            `<option value="__NEW__">➕ Create a new category…</option>`
+            `<option value="__NEW__">➕ Create a new genre…</option>`
+          ].join("");
+          const defaultNewVisible = otherCats.length === 0 ? "" : " hidden";
+          const validIds = new Set(catMovies.map((m) => m.id));
+          selectedMoveMovieIds = new Set([...selectedMoveMovieIds].filter((id) => validIds.has(id)));
+          const selCount = selectedMoveMovieIds.size;
+
+          const checklistHtml = catMovies
+            .map((m) => {
+              const checked = selectedMoveMovieIds.has(m.id);
+              const metaParts = [getMovieList(m) === "extra" ? "Extra" : "Watch List"];
+              if (m.watched) metaParts.push("Watched");
+              return `
+                <label class="move-movie-option">
+                  <input type="checkbox" class="move-movie-cb" value="${escapeHtml(m.id)}" ${checked ? "checked" : ""} />
+                  <span class="move-movie-title">${escapeHtml(m.title)}</span>
+                  <span class="move-movie-meta">${metaParts.join(" • ")}</span>
+                </label>
+              `;
+            })
+            .join("");
+
+          inlinePanel = `
+            <div class="manage-inline-panel">
+              <div class="move-movie-toolbar">
+                <p class="manage-inline-hint">Select movies in <strong>${escapeHtml(cat)}</strong> to move (${selCount} of ${count} selected):</p>
+                <div class="move-movie-toolbar-btns">
+                  <button class="btn btn-ghost btn-xs" data-move-select-all="${escapeHtml(cat)}" type="button">Select All</button>
+                  <button class="btn btn-ghost btn-xs" data-move-clear-all="1" type="button">Clear</button>
+                </div>
+              </div>
+              <div class="move-movie-checklist">${checklistHtml}</div>
+              <div class="manage-inline-row">
+                <select class="select cat-dest-select" aria-label="Destination genre">${destOptions}</select>
+              </div>
+              <div class="manage-inline-row cat-new-dest-wrap${defaultNewVisible}">
+                <div class="voice-field-wrap">
+                  <input id="${newInputId}" class="input cat-new-dest-input" type="text" placeholder="Enter new genre name…" autocomplete="off" />
+                  <button type="button" class="voice-btn" data-voice-target="${newInputId}" aria-label="Voice input new genre name" title="Voice input">🎤</button>
+                </div>
+              </div>
+              <div class="manage-inline-btns">
+                <button class="btn btn-ghost btn-sm" data-cat-cancel="1" type="button">Done</button>
+                <button class="btn btn-primary btn-sm cat-confirm-move-btn" data-cat-confirm-move="${escapeHtml(cat)}" data-remove-after="false" type="button" ${selCount === 0 ? "disabled" : ""}>
+                  Move ${selCount} Selected
+                </button>
+              </div>
+            </div>
+          `;
+        } else if (isActionOpen && activeCatAction.mode === "remove") {
+          const newInputId = `cat-new-dest-${idx}`;
+          const destOptions = [
+            ...otherCats.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`),
+            `<option value="__NEW__">➕ Create a new genre…</option>`
           ].join("");
           const defaultNewVisible = otherCats.length === 0 ? "" : " hidden";
           inlinePanel = `
             <div class="manage-inline-panel">
               <p class="manage-inline-hint">
-                ${isRemove
-                  ? `Move <strong>${count}</strong> movie${count === 1 ? "" : "s"} out of <strong>${escapeHtml(cat)}</strong> before removing it:`
-                  : `Move all <strong>${count}</strong> movie${count === 1 ? "" : "s"} from <strong>${escapeHtml(cat)}</strong> into:`}
+                Move all <strong>${count}</strong> movie${count === 1 ? "" : "s"} out of <strong>${escapeHtml(cat)}</strong> before removing it:
               </p>
               <div class="manage-inline-row">
-                <select class="select cat-dest-select" aria-label="Destination category">${destOptions}</select>
+                <select class="select cat-dest-select" aria-label="Destination genre">${destOptions}</select>
               </div>
               <div class="manage-inline-row cat-new-dest-wrap${defaultNewVisible}">
                 <div class="voice-field-wrap">
-                  <input id="${newInputId}" class="input cat-new-dest-input" type="text" placeholder="Enter new category name…" autocomplete="off" />
-                  <button type="button" class="voice-btn" data-voice-target="${newInputId}" aria-label="Voice input new category name" title="Voice input">🎤</button>
+                  <input id="${newInputId}" class="input cat-new-dest-input" type="text" placeholder="Enter new genre name…" autocomplete="off" />
+                  <button type="button" class="voice-btn" data-voice-target="${newInputId}" aria-label="Voice input new genre name" title="Voice input">🎤</button>
                 </div>
               </div>
               <div class="manage-inline-btns">
                 <button class="btn btn-ghost btn-sm" data-cat-cancel="1" type="button">Cancel</button>
-                <button class="btn ${isRemove ? "btn-danger" : "btn-primary"} btn-sm" data-cat-confirm-move="${escapeHtml(cat)}" data-remove-after="${isRemove ? "true" : "false"}" type="button">
-                  ${isRemove ? `Move ${count} &amp; Remove` : `Move ${count} Movie${count === 1 ? "" : "s"}`}
+                <button class="btn btn-danger btn-sm" data-cat-confirm-move="${escapeHtml(cat)}" data-remove-after="true" type="button">
+                  Move ${count} &amp; Remove
                 </button>
               </div>
             </div>
@@ -1370,8 +1551,8 @@
                 <span class="muted"> (${count})</span>
               </div>
               <div class="category-item-actions">
-                <button class="btn btn-ghost btn-sm" data-rename-cat="${escapeHtml(cat)}" type="button" title="Rename category">✏️ Rename</button>
-                ${count > 0 ? `<button class="btn btn-ghost btn-sm" data-move-cat="${escapeHtml(cat)}" type="button" title="Move movies to another category">📦 Move</button>` : ""}
+                <button class="btn btn-ghost btn-sm" data-rename-cat="${escapeHtml(cat)}" type="button" title="Rename genre">✏️ Rename</button>
+                ${count > 0 ? `<button class="btn btn-ghost btn-sm" data-move-cat="${escapeHtml(cat)}" type="button" title="Select movies to move to another genre">📦 Move</button>` : ""}
                 ${canDelete ? `<button class="btn btn-ghost btn-sm" data-del-cat="${escapeHtml(cat)}" type="button">Remove</button>` : ""}
               </div>
             </div>
@@ -1431,28 +1612,25 @@
   }
 
   function getWatchedPoolForReset() {
-    return state.movies.filter((m) => m.watched && (watchedListFilter === "ALL" || getMovieList(m) === watchedListFilter));
+    return state.movies.filter((m) => m.watched);
   }
 
   function updateResetModalConfirmState() {
     const scope = el.resetScopeSelect.value || "ALL";
     const watched = getWatchedPoolForReset();
-    const listLabel = watchedListFilter === "ALL" ? "all lists" : formatListLabel(watchedListFilter);
     const count = scope === "ALL"
       ? watched.length
       : watched.filter((m) => m.category === scope).length;
 
     if (scope === "ALL") {
-      el.btnConfirmReset.textContent = watchedListFilter === "ALL"
-        ? `Reset All (${count})`
-        : `Reset All in ${formatListLabel(watchedListFilter)} (${count})`;
+      el.btnConfirmReset.textContent = `Reset All (${count})`;
       if (el.resetScopeNote) {
-        el.resetScopeNote.textContent = `This will move all ${count} watched movie${count === 1 ? "" : "s"} in ${listLabel} back to unwatched.`;
+        el.resetScopeNote.textContent = `This will move all ${count} watched movie${count === 1 ? "" : "s"} back to unwatched.`;
       }
     } else {
       el.btnConfirmReset.textContent = `Reset ${scope} (${count})`;
       if (el.resetScopeNote) {
-        el.resetScopeNote.textContent = `Only the ${count} watched movie${count === 1 ? "" : "s"} in "${scope}" (${listLabel}) will be reset. Other categories will stay watched.`;
+        el.resetScopeNote.textContent = `Only the ${count} watched movie${count === 1 ? "" : "s"} in "${scope}" will be reset. Other genres will stay watched.`;
       }
     }
     el.btnConfirmReset.disabled = count === 0;
@@ -1469,7 +1647,7 @@
         catOptions.push(`<option value="${escapeHtml(cat)}">${escapeHtml(cat)} only (${count} watched)</option>`);
       }
     });
-    const allOption = `<option value="ALL">All Categories (${watched.length} watched)</option>`;
+    const allOption = `<option value="ALL">All Genres (${watched.length} watched)</option>`;
     // List individual categories first, with All Categories at the bottom so single-category reset is front and center
     el.resetScopeSelect.innerHTML = [...catOptions, allOption].join("");
 
@@ -1582,14 +1760,7 @@
     });
   }
 
-  if (el.watchedListSwitcher) {
-    el.watchedListSwitcher.addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-watched-list]");
-      if (!btn) return;
-      watchedListFilter = btn.dataset.watchedList || "ALL";
-      renderWatchedSection();
-    });
-  }
+
 
   el.pickCatPills.addEventListener("click", (e) => {
     const btn = e.target.closest(".pill");
@@ -1669,12 +1840,41 @@
     openModal(el.modalCategories);
   });
 
-  [el.librarySearch, el.libraryCatFilter, el.libraryPlatformFilter, el.libraryReqFilter, el.librarySort].filter(Boolean).forEach((ctrl) => {
+  [el.librarySearch, el.libraryPlatformFilter, el.libraryReqFilter, el.librarySort].filter(Boolean).forEach((ctrl) => {
     ctrl.addEventListener("input", renderLibrarySection);
     ctrl.addEventListener("change", renderLibrarySection);
   });
 
-  [el.watchedSearch, el.watchedCatFilter, el.watchedPlatformFilter].forEach((ctrl) => {
+  if (el.btnLibraryGenreToggle) {
+    el.btnLibraryGenreToggle.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setLibraryGenreMenuOpen(!libraryGenreMenuOpen);
+    });
+  }
+
+  if (el.libraryGenreMenu) {
+    el.libraryGenreMenu.addEventListener("change", (e) => {
+      const cb = e.target.closest('input[type="checkbox"]');
+      if (!cb) return;
+      const val = cb.value;
+      if (val === "ALL") {
+        libraryGenres = [];
+      } else if (cb.checked) {
+        if (!libraryGenres.includes(val)) libraryGenres = [...libraryGenres, val];
+      } else {
+        libraryGenres = libraryGenres.filter((g) => g !== val);
+      }
+      renderLibrarySection();
+    });
+  }
+
+  document.addEventListener("click", (e) => {
+    if (libraryGenreMenuOpen && el.libraryGenreDropdown && !el.libraryGenreDropdown.contains(e.target)) {
+      setLibraryGenreMenuOpen(false);
+    }
+  });
+
+  [el.watchedSearch, el.watchedCatFilter].filter(Boolean).forEach((ctrl) => {
     ctrl.addEventListener("input", renderWatchedSection);
     ctrl.addEventListener("change", renderWatchedSection);
   });
@@ -1983,23 +2183,43 @@
     showToast(`Imported ${msgParts.join(" & ")}!`);
   });
 
-  // Categories Modal events
+  // Genres Modal events
   el.formAddCategory.addEventListener("submit", (e) => {
     e.preventDefault();
     const name = el.newCategoryInput.value.trim();
     if (!name) return;
     if (state.categories.some((c) => c.toLowerCase() === name.toLowerCase())) {
-      showToast("That category already exists.");
+      showToast("That genre already exists.");
       return;
     }
     state.categories.push(name);
     el.newCategoryInput.value = "";
     saveAndRender();
     renderCategoriesModalList();
-    showToast(`Added category "${name}".`);
+    showToast(`Added genre "${name}".`);
   });
 
   el.categoriesManageList.addEventListener("change", (e) => {
+    const cb = e.target.closest(".move-movie-cb");
+    if (cb) {
+      if (cb.checked) selectedMoveMovieIds.add(cb.value);
+      else selectedMoveMovieIds.delete(cb.value);
+      const panel = cb.closest(".manage-inline-panel");
+      if (panel) {
+        const total = panel.querySelectorAll(".move-movie-cb").length;
+        const hint = panel.querySelector(".manage-inline-hint");
+        if (hint && activeCatAction) {
+          hint.innerHTML = `Select movies in <strong>${escapeHtml(activeCatAction.cat)}</strong> to move (${selectedMoveMovieIds.size} of ${total} selected):`;
+        }
+        const btn = panel.querySelector(".cat-confirm-move-btn");
+        if (btn) {
+          btn.textContent = `Move ${selectedMoveMovieIds.size} Selected`;
+          btn.disabled = selectedMoveMovieIds.size === 0;
+        }
+      }
+      return;
+    }
+
     const sel = e.target.closest(".cat-dest-select");
     if (!sel) return;
     const panel = sel.closest(".manage-inline-panel");
@@ -2018,6 +2238,22 @@
     const cancelBtn = e.target.closest("[data-cat-cancel]");
     if (cancelBtn) {
       activeCatAction = null;
+      selectedMoveMovieIds = new Set();
+      renderCategoriesModalList();
+      return;
+    }
+
+    const selAllBtn = e.target.closest("[data-move-select-all]");
+    if (selAllBtn) {
+      const cat = selAllBtn.dataset.moveSelectAll;
+      selectedMoveMovieIds = new Set(state.movies.filter((m) => m.category === cat).map((m) => m.id));
+      renderCategoriesModalList();
+      return;
+    }
+
+    const clearAllBtn = e.target.closest("[data-move-clear-all]");
+    if (clearAllBtn) {
+      selectedMoveMovieIds = new Set();
       renderCategoriesModalList();
       return;
     }
@@ -2025,6 +2261,7 @@
     const renameBtn = e.target.closest("[data-rename-cat]");
     if (renameBtn) {
       const cat = renameBtn.dataset.renameCat;
+      selectedMoveMovieIds = new Set();
       activeCatAction = (activeCatAction && activeCatAction.mode === "rename" && activeCatAction.cat === cat)
         ? null
         : { mode: "rename", cat };
@@ -2041,19 +2278,21 @@
       const inp = panel && panel.querySelector(".cat-rename-input");
       const newName = inp ? inp.value.trim() : "";
       if (!newName) {
-        showToast("Please enter a category name.");
+        showToast("Please enter a genre name.");
         return;
       }
       if (newName.toLowerCase() !== oldCat.toLowerCase() &&
           state.categories.some((c) => c.toLowerCase() === newName.toLowerCase())) {
-        showToast(`Category "${newName}" already exists.`);
+        showToast(`Genre "${newName}" already exists.`);
         return;
       }
       state.categories = state.categories.map((c) => (c === oldCat ? newName : c));
       state.movies.forEach((m) => { if (m.category === oldCat) m.category = newName; });
+      (state.shows || []).forEach((s) => { if (s.genre === oldCat) s.genre = newName; });
       pickCategories = pickCategories.map((c) => (c === oldCat ? newName : c));
-      if (el.libraryCatFilter && el.libraryCatFilter.value === oldCat) el.libraryCatFilter.value = newName;
+      libraryGenres = libraryGenres.map((c) => (c === oldCat ? newName : c));
       if (el.watchedCatFilter && el.watchedCatFilter.value === oldCat) el.watchedCatFilter.value = newName;
+      if (el.showsGenreFilter && el.showsGenreFilter.value === oldCat) el.showsGenreFilter.value = newName;
       activeCatAction = null;
       saveAndRender();
       renderCategoriesModalList();
@@ -2064,6 +2303,7 @@
     const moveBtn = e.target.closest("[data-move-cat]");
     if (moveBtn) {
       const cat = moveBtn.dataset.moveCat;
+      selectedMoveMovieIds = new Set();
       activeCatAction = (activeCatAction && activeCatAction.mode === "move" && activeCatAction.cat === cat)
         ? null
         : { mode: "move", cat };
@@ -2079,16 +2319,21 @@
       const sel = panel && panel.querySelector(".cat-dest-select");
       let targetCat = sel ? sel.value : "";
 
+      if (!removeAfter && selectedMoveMovieIds.size === 0) {
+        showToast("Select at least one movie to move.");
+        return;
+      }
+
       if (targetCat === "__NEW__") {
         const newInp = panel && panel.querySelector(".cat-new-dest-input");
         const createdName = newInp ? newInp.value.trim() : "";
         if (!createdName) {
-          showToast("Please enter a name for the new category.");
+          showToast("Please enter a name for the new genre.");
           if (newInp) newInp.focus();
           return;
         }
         if (createdName.toLowerCase() === sourceCat.toLowerCase()) {
-          showToast("Choose a different name from the category being moved.");
+          showToast("Choose a different name from the genre being moved.");
           return;
         }
         const existingMatch = state.categories.find((c) => c.toLowerCase() === createdName.toLowerCase());
@@ -2104,22 +2349,33 @@
 
       let movedCount = 0;
       state.movies.forEach((m) => {
-        if (m.category === sourceCat) {
+        if (m.category === sourceCat && (removeAfter || selectedMoveMovieIds.has(m.id))) {
           m.category = targetCat;
           movedCount++;
         }
       });
 
       if (removeAfter) {
+        (state.shows || []).forEach((s) => { if (s.genre === sourceCat) s.genre = targetCat; });
         state.categories = state.categories.filter((c) => c !== sourceCat);
         if (pickCategories.includes(sourceCat)) {
           pickCategories = [...new Set(pickCategories.map((c) => (c === sourceCat ? targetCat : c)))];
         }
-        if (el.libraryCatFilter && el.libraryCatFilter.value === sourceCat) el.libraryCatFilter.value = targetCat;
+        if (libraryGenres.includes(sourceCat)) {
+          libraryGenres = [...new Set(libraryGenres.map((c) => (c === sourceCat ? targetCat : c)))];
+        }
         if (el.watchedCatFilter && el.watchedCatFilter.value === sourceCat) el.watchedCatFilter.value = targetCat;
+        if (el.showsGenreFilter && el.showsGenreFilter.value === sourceCat) el.showsGenreFilter.value = targetCat;
+        activeCatAction = null;
+        selectedMoveMovieIds = new Set();
+      } else {
+        selectedMoveMovieIds = new Set();
+        const remaining = state.movies.filter((m) => m.category === sourceCat).length;
+        if (remaining === 0) {
+          activeCatAction = null;
+        }
       }
 
-      activeCatAction = null;
       saveAndRender();
       renderCategoriesModalList();
       showToast(
@@ -2137,6 +2393,7 @@
 
     const count = state.movies.filter((m) => m.category === cat).length;
     if (count > 0) {
+      selectedMoveMovieIds = new Set();
       activeCatAction = (activeCatAction && activeCatAction.mode === "remove" && activeCatAction.cat === cat)
         ? null
         : { mode: "remove", cat };
@@ -2144,9 +2401,12 @@
       return;
     }
 
-    if (!confirm(`Remove category "${cat}"?`)) return;
+    if (!confirm(`Remove genre "${cat}"?`)) return;
+    (state.shows || []).forEach((s) => { if (s.genre === cat) s.genre = ""; });
     state.categories = state.categories.filter((c) => c !== cat);
     pickCategories = pickCategories.filter((c) => c !== cat);
+    libraryGenres = libraryGenres.filter((c) => c !== cat);
+    if (el.showsGenreFilter && el.showsGenreFilter.value === cat) el.showsGenreFilter.value = "ALL";
     activeCatAction = null;
     saveAndRender();
     renderCategoriesModalList();
@@ -2166,8 +2426,7 @@
     const scope = el.resetScopeSelect.value;
     let count = 0;
     state.movies.forEach((m) => {
-      const listMatch = watchedListFilter === "ALL" || getMovieList(m) === watchedListFilter;
-      if (m.watched && listMatch && (scope === "ALL" || m.category === scope)) {
+      if (m.watched && (scope === "ALL" || m.category === scope)) {
         m.watched = false;
         m.watchedAt = null;
         count++;
@@ -2175,7 +2434,7 @@
     });
     closeModal(el.modalReset);
     saveAndRender();
-    const label = scope === "ALL" ? "all categories" : scope;
+    const label = scope === "ALL" ? "all genres" : scope;
     showToast(`Reset ${count} movie${count === 1 ? "" : "s"} (${label}) back to unwatched!`);
   });
 
@@ -2236,6 +2495,9 @@
   if (el.btnLibraryToolsToggle) {
     el.btnLibraryToolsToggle.addEventListener("click", () => setLibraryToolsOpen(!libraryToolsOpen));
   }
+  if (el.btnShowsToolsToggle) {
+    el.btnShowsToolsToggle.addEventListener("click", () => setShowsToolsOpen(!showsToolsOpen));
+  }
 
   // Shows Tab events
   if (el.showsBucketSwitcher) {
@@ -2280,7 +2542,7 @@
   }
 
   el.showsSearch.addEventListener("input", renderShowsSection);
-  el.showsPlatformFilter.addEventListener("change", renderShowsSection);
+  if (el.showsGenreFilter) el.showsGenreFilter.addEventListener("change", renderShowsSection);
   if (el.showsSort) el.showsSort.addEventListener("change", renderShowsSection);
 
   el.showsList.addEventListener("click", (e) => {
@@ -2328,6 +2590,7 @@
     const platform = isDvdOnlySelected ? "" : rawPlatform;
     const onDvd = isDvdOnlySelected ? true : modalShowDvdValue;
     const bucket = modalShowBucketValue === "extra" ? "extra" : "primary";
+    const genre = el.showGenreInput ? (el.showGenreInput.value || "") : "";
     const season = Math.max(1, parseInt(el.showSeasonInput.value, 10) || 1);
     const episode = Math.max(1, parseInt(el.showEpisodeInput.value, 10) || 1);
     if (!title) return;
@@ -2350,6 +2613,7 @@
       if (!show) return;
       show.title = title;
       show.bucket = bucket;
+      show.genre = genre;
       show.platform = platform;
       show.onDvd = onDvd;
       show.season = season;
@@ -2363,6 +2627,7 @@
         id: MovieStorage.createId("sh"),
         title,
         bucket,
+        genre,
         platform,
         onDvd,
         season,
@@ -2459,8 +2724,7 @@
       (state.shows || []).forEach((s) => { if (s.platform === oldPlat) s.platform = newName; });
       if (pickPlatform === oldPlat) pickPlatform = newName;
       if (el.libraryPlatformFilter && el.libraryPlatformFilter.value === oldPlat) el.libraryPlatformFilter.value = newName;
-      if (el.watchedPlatformFilter && el.watchedPlatformFilter.value === oldPlat) el.watchedPlatformFilter.value = newName;
-      if (el.showsPlatformFilter && el.showsPlatformFilter.value === oldPlat) el.showsPlatformFilter.value = newName;
+
       activePlatAction = null;
       saveAndRender();
       renderPlatformsModalList();

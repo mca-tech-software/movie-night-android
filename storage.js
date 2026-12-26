@@ -94,10 +94,13 @@ window.MovieStorage = (function () {
               platform = "";
             }
             if (platform && !platforms.includes(platform)) platforms.push(platform);
+            const genre = String(s.genre || "").trim();
+            if (genre && !categories.includes(genre)) categories.push(genre);
             return {
               id: s.id || createId("sh"),
               title: String(s.title).trim(),
               bucket: normalizeShowBucket(s.bucket),
+              genre,
               platform,
               onDvd,
               season: normalizePositiveInt(s.season, 1),
@@ -172,7 +175,7 @@ window.MovieStorage = (function () {
   function exportJson(state, activeTheme) {
     const payload = {
       app: "Movie Night",
-      version: 17,
+      version: 18,
       theme: activeTheme || "dark",
       exportedAt: new Date().toISOString(),
       categories: state.categories,

@@ -31,11 +31,11 @@
       } catch (_) {}
     })();
   </script>
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=17" />
-  <link rel="apple-touch-icon" href="icon-192.png?v=17" />
-  <link rel="manifest" href="manifest.json?v=17" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=18" />
+  <link rel="apple-touch-icon" href="icon-192.png?v=18" />
+  <link rel="manifest" href="manifest.json?v=18" />
 
-  <link rel="stylesheet" href="styles.css?v=17" />
+  <link rel="stylesheet" href="styles.css?v=18" />
   <!-- SheetJS for .xlsx / .xls spreadsheet imports -->
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -58,12 +58,12 @@
     <header class="app-header">
       <div class="brand">
         <div class="brand-icon" aria-hidden="true">
-          <img src="icon-192.png?v=17" alt="" />
+          <img src="icon-192.png?v=18" alt="" />
         </div>
         <div class="brand-text">
           <div class="brand-title-row">
             <h1>Movie Night</h1>
-            <span class="version-pill" aria-label="Version 17">v17</span>
+            <span class="version-pill" aria-label="Version 18">v18</span>
           </div>
           <p class="subtitle">Tonight's feature &amp; show tracker</p>
         </div>
@@ -103,7 +103,7 @@
 
             <div id="pick-filters-shelf" class="collapsible-shelf hidden">
               <div class="control-group">
-                <span class="control-label">Categories (tap one or more)</span>
+                <span class="control-label">Genres (tap one or more)</span>
                 <div id="pick-category-pills" class="pill-row"></div>
               </div>
 
@@ -134,7 +134,7 @@
             <div id="reel-idle" class="reel-state">
               <div class="reel-icon">🍿</div>
               <h2>Ready for Movie Night?</h2>
-              <p>Pick one or more categories above (or All Categories) and roll the reel.</p>
+              <p>Pick one or more genres above (or All Genres) and roll the reel.</p>
             </div>
 
             <div id="reel-spinning" class="reel-state hidden">
@@ -166,7 +166,7 @@
             <div id="reel-empty" class="reel-state hidden">
               <div class="reel-icon">🎞️</div>
               <h2 id="reel-empty-title">No Unwatched Movies Match</h2>
-              <p id="reel-empty-desc">Try switching categories, changing the platform or filter preference, or resetting your Watched List.</p>
+              <p id="reel-empty-desc">Try switching genres, changing the platform or filter preference, or resetting your Watched List.</p>
             </div>
           </div>
 
@@ -186,6 +186,9 @@
           <button id="btn-clear-samples" class="btn btn-ghost btn-sm" type="button">Clear Samples</button>
         </div>
 
+        <!-- Library Summary Tile (Top) -->
+        <div id="library-category-stats" class="card library-stats-bar library-stats-top-card" aria-live="polite"></div>
+
         <!-- Library Top Actions -->
         <div class="card library-toolbar">
           <div id="library-list-switcher" class="list-switcher library-list-switcher" role="tablist" aria-label="Switch movie list">
@@ -202,7 +205,7 @@
           </div>
 
           <div class="toolbar-filters">
-            <div class="voice-field-wrap"><input id="library-search" class="input" type="search" placeholder="Search Watch List &amp; Extra Movies…" autocomplete="off" /><button type="button" class="voice-btn" data-voice-target="library-search" aria-label="Voice search unwatched movies" title="Voice input">🎤</button></div>
+            <div class="voice-field-wrap"><input id="library-search" class="input" type="search" placeholder="Search Watch List, Extra &amp; Watched…" autocomplete="off" /><button type="button" class="voice-btn" data-voice-target="library-search" aria-label="Voice search movies" title="Voice input">🎤</button></div>
 
             <div class="shelf-wrap">
               <button id="btn-library-tools-toggle" class="shelf-toggle-btn" type="button" aria-expanded="false" aria-controls="library-tools-shelf">
@@ -215,7 +218,12 @@
 
               <div id="library-tools-shelf" class="collapsible-shelf hidden">
                 <div class="filter-select-row">
-                  <select id="library-cat-filter" class="select" aria-label="Filter library by category"></select>
+                  <div id="library-genre-dropdown" class="multi-select-wrap">
+                    <button id="btn-library-genre-toggle" class="select multi-select-btn" type="button" aria-expanded="false" aria-controls="library-genre-menu">
+                      <span id="library-genre-label">All Genres</span>
+                    </button>
+                    <div id="library-genre-menu" class="multi-select-menu hidden" role="group" aria-label="Filter library by one or more genres"></div>
+                  </div>
                   <select id="library-platform-filter" class="select" aria-label="Filter library by streaming platform"></select>
                 </div>
                 <div class="filter-select-row">
@@ -234,8 +242,6 @@
               </div>
             </div>
           </div>
-
-          <div id="library-category-stats" class="library-stats-bar" aria-live="polite"></div>
         </div>
 
         <!-- Unwatched Movies List -->
@@ -247,34 +253,23 @@
 
       <!-- TAB 3: WATCHED LIST -->
       <section id="tab-watched" class="tab-panel" role="tabpanel">
-        <div class="card watched-summary-card">
-          <div class="watched-summary-top">
-            <div>
-              <h2>Watch Progress</h2>
-              <p id="watched-progress-text" class="muted">0 of 0 movies watched</p>
-            </div>
-            <button id="btn-open-reset" class="btn btn-danger btn-full" type="button">🔄 Start Over (Reset Watched)</button>
+        <div class="card watched-summary-card watched-compact-card">
+          <div class="watched-compact-top">
+            <p id="watched-progress-text" class="watched-compact-count">0 of 0 watched (0%)</p>
+            <button id="btn-open-reset" class="btn btn-danger btn-xs" type="button">🔄 Reset</button>
           </div>
-          <div class="progress-track" aria-hidden="true">
+          <div class="progress-track progress-track-thin" aria-hidden="true">
             <div id="watched-progress-bar" class="progress-fill" style="width: 0%"></div>
           </div>
-          <div id="watched-list-switcher" class="list-switcher list-switcher-3" style="margin-top: 12px;" role="tablist" aria-label="Filter watched by movie list">
-            <button class="list-switch-btn active" data-watched-list="ALL" type="button">All Lists</button>
-            <button class="list-switch-btn" data-watched-list="watchlist" type="button">🍿 Watch List</button>
-            <button class="list-switch-btn" data-watched-list="extra" type="button">🎞️ Extra Movies</button>
-          </div>
-          <div class="toolbar-filters" style="margin-top: 10px;">
+          <div class="watched-filter-row">
             <div class="voice-field-wrap"><input id="watched-search" class="input" type="search" placeholder="Search watched titles…" autocomplete="off" /><button type="button" class="voice-btn" data-voice-target="watched-search" aria-label="Voice search watched movies" title="Voice input">🎤</button></div>
-            <div class="filter-select-row">
-              <select id="watched-cat-filter" class="select" aria-label="Filter watched list by category"></select>
-              <select id="watched-platform-filter" class="select" aria-label="Filter watched list by streaming platform"></select>
-            </div>
+            <select id="watched-cat-filter" class="select" aria-label="Filter watched list by genre"></select>
           </div>
         </div>
 
-        <div id="watched-list" class="movie-grid"></div>
+        <div id="watched-list" class="watched-compact-list"></div>
         <div id="watched-empty" class="card empty-state hidden">
-          <p>No watched movies yet. Mark a movie as watched after rolling to see it here!</p>
+          <p>No watched movies match. Mark a movie as watched after rolling to see it here!</p>
         </div>
       </section>
 
@@ -295,28 +290,35 @@
             </button>
           </div>
 
-          <div class="toolbar-row toolbar-row-single">
-            <button id="btn-open-add-show" class="btn btn-primary btn-full" type="button">➕ Add Shows</button>
-          </div>
+          <div class="shelf-wrap">
+            <button id="btn-shows-tools-toggle" class="shelf-toggle-btn" type="button" aria-expanded="false" aria-controls="shows-tools-shelf">
+              <span class="shelf-toggle-left">
+                <span>🛠️ Tools</span>
+                <span id="shows-tools-badge" class="shelf-badge hidden"></span>
+              </span>
+              <span class="shelf-chevron" aria-hidden="true">▾</span>
+            </button>
 
-          <div class="toolbar-filters">
-            <div class="voice-field-wrap"><input id="shows-search" class="input" type="search" placeholder="Search Primary &amp; Extra shows…" autocomplete="off" /><button type="button" class="voice-btn" data-voice-target="shows-search" aria-label="Voice search shows" title="Voice input">🎤</button></div>
-            <div class="filter-select-row">
-              <select id="shows-platform-filter" class="select" aria-label="Filter shows by streaming platform"></select>
-              <select id="shows-sort" class="select" aria-label="Sort shows alphabetically">
-                <option value="az">Sort: A → Z</option>
-                <option value="za">Sort: Z → A</option>
-                <option value="az-no-article">Sort: A → Z (Ignore The/A/An)</option>
-                <option value="za-no-article">Sort: Z → A (Ignore The/A/An)</option>
-              </select>
+            <div id="shows-tools-shelf" class="collapsible-shelf hidden">
+              <button id="btn-open-add-show" class="btn btn-primary btn-full" type="button">➕ Add Shows</button>
+              <div class="voice-field-wrap"><input id="shows-search" class="input" type="search" placeholder="Search Primary &amp; Extra shows…" autocomplete="off" /><button type="button" class="voice-btn" data-voice-target="shows-search" aria-label="Voice search shows" title="Voice input">🎤</button></div>
+              <div class="filter-select-row">
+                <select id="shows-genre-filter" class="select" aria-label="Filter shows by genre"></select>
+                <select id="shows-sort" class="select" aria-label="Sort shows alphabetically">
+                  <option value="az">Sort: A → Z</option>
+                  <option value="za">Sort: Z → A</option>
+                  <option value="az-no-article">Sort: A → Z (Ignore The/A/An)</option>
+                  <option value="za-no-article">Sort: Z → A (Ignore The/A/An)</option>
+                </select>
+              </div>
+              <p class="shows-hint" style="margin-top: 2px;">Tip: Tapping <strong>+</strong> on Season automatically resets Episode back to 1.</p>
             </div>
           </div>
-          <p class="shows-hint">Tip: Tapping <strong>+</strong> on Season automatically resets Episode back to 1.</p>
         </div>
 
         <div id="shows-list" class="shows-list"></div>
         <div id="shows-empty" class="card empty-state hidden">
-          <p>No shows match yet. Tap <strong>➕ Add Shows</strong> above to track a TV show's Platform, Season, and Episode!</p>
+          <p>No shows match yet. Open <strong>🛠️ Tools → ➕ Add Shows</strong> above to track a TV show!</p>
         </div>
       </section>
     </main>
@@ -371,7 +373,7 @@
           </div>
         </div>
         <label class="field">
-          <span>Category</span>
+          <span>Genre</span>
           <select id="movie-category-input" class="select" required></select>
         </label>
         <label class="field">
@@ -423,6 +425,10 @@
             <button type="button" class="seg-btn" data-bucket-value="extra">🎞️ Extra</button>
           </div>
         </div>
+        <label class="field">
+          <span>Genre (optional)</span>
+          <select id="show-genre-input" class="select"></select>
+        </label>
         <label class="field">
           <span>Streaming Platform (optional)</span>
           <select id="show-platform-input" class="select"></select>
@@ -477,7 +483,7 @@
             </select>
           </label>
           <label class="field">
-            <span>Default Category (if missing)</span>
+            <span>Default Genre (if missing)</span>
             <select id="import-default-category" class="select"></select>
           </label>
           <label class="field">
@@ -498,7 +504,7 @@
             <input id="import-file-input" class="sr-file-input" type="file" />
             <div class="dropzone-icon">📄</div>
             <div class="dropzone-title">Choose a .TXT, .CSV, .XLSX, or .XLS file</div>
-            <div class="dropzone-sub">Auto-detects Title, Category, Requires Filter, Platform, and optional List (Watch List / Extra Movies). Rows categorized as "Show" go to the Shows tab; duplicates are skipped.</div>
+            <div class="dropzone-sub">Auto-detects Title, Genre, Requires Filter, Platform, and optional List (Watch List / Extra Movies). Rows with genre "Show" go to the Shows tab; duplicates are skipped.</div>
             <button id="btn-choose-import-file" type="button" class="btn btn-primary btn-sm" style="margin-top: 12px;">
               📂 Browse Files
             </button>
@@ -512,7 +518,7 @@
 
         <div id="import-panel-paste" class="import-panel hidden">
           <label class="field">
-            <span>Paste titles (Title, Category, Requires Filter, Platform, List)</span>
+            <span>Paste titles (Title, Genre, Requires Filter, Platform, List)</span>
             <div class="voice-field-wrap voice-textarea-wrap"><textarea id="import-paste-input" class="textarea" rows="6" placeholder="Casablanca, Classic, No, Prime Video, Watch List&#10;White Christmas, Christmas Movies, No, Fandango, Watch List&#10;Mission: Impossible - Dead Reckoning, Action, Yes, Paramount+, Extra Movies"></textarea><button type="button" class="voice-btn voice-btn-textarea" data-voice-target="import-paste-input" data-voice-append="true" aria-label="Voice dictate movie list" title="Voice input (appends line)">🎤</button></div>
           </label>
           <button id="btn-parse-paste" type="button" class="btn btn-secondary btn-full">Preview Pasted List</button>
@@ -529,7 +535,7 @@
                 <tr>
                   <th>Title</th>
                   <th>List</th>
-                  <th>Category</th>
+                  <th>Genre</th>
                   <th>Platform</th>
                   <th>Filter</th>
                   <th>Status</th>
@@ -552,18 +558,18 @@
   <div id="modal-categories" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-cat-title">
     <div class="modal-card">
       <div class="modal-header">
-        <h3 id="modal-cat-title">Categories &amp; Platforms</h3>
+        <h3 id="modal-cat-title">Genres &amp; Platforms</h3>
         <button class="icon-btn modal-close" data-close="modal-categories" type="button" aria-label="Close">✕</button>
       </div>
       <div class="modal-body">
         <div class="manage-tabs">
-          <button type="button" class="import-tab active" data-manage-mode="categories">🏷️ Categories</button>
+          <button type="button" class="import-tab active" data-manage-mode="categories">🏷️ Genres</button>
           <button type="button" class="import-tab" data-manage-mode="platforms">📡 Platforms</button>
         </div>
 
         <div id="manage-panel-categories">
           <form id="form-add-category" class="inline-form">
-            <div class="voice-field-wrap"><input id="new-category-input" class="input" type="text" placeholder="New category (e.g., Mystery)" autocomplete="off" required /><button type="button" class="voice-btn" data-voice-target="new-category-input" aria-label="Voice input new category" title="Voice input">🎤</button></div>
+            <div class="voice-field-wrap"><input id="new-category-input" class="input" type="text" placeholder="New genre (e.g., Mystery)" autocomplete="off" required /><button type="button" class="voice-btn" data-voice-target="new-category-input" aria-label="Voice input new genre" title="Voice input">🎤</button></div>
             <button type="submit" class="btn btn-primary">Add</button>
           </form>
           <ul id="categories-manage-list" class="category-list"></ul>
@@ -592,10 +598,10 @@
       </div>
       <div class="modal-body">
         <p class="muted" style="margin-bottom: 14px;">
-          Choose a single category to reset only those movies, or choose <strong>All Categories</strong> to reset everything. None of your movies will be deleted.
+          Choose a single genre to reset only those movies, or choose <strong>All Genres</strong> to reset everything. None of your movies will be deleted.
         </p>
         <label class="field">
-          <span>Category to reset</span>
+          <span>Genre to reset</span>
           <select id="reset-scope-select" class="select"></select>
         </label>
         <p id="reset-scope-note" class="reset-scope-note muted"></p>
@@ -618,7 +624,7 @@
         <div class="settings-section">
           <div class="settings-section-title">App Updates</div>
           <p id="update-status-text" class="muted" style="margin: 0 0 10px; font-size: 0.84rem;">
-            Current version: <strong>v17</strong>. Updates wait for your approval before installing.
+            Current version: <strong>v18</strong>. Updates wait for your approval before installing.
           </p>
           <button id="btn-check-updates" type="button" class="btn btn-secondary btn-full">🔄 Check for Updates</button>
         </div>
@@ -657,14 +663,14 @@
           <div class="settings-section-title">Library Tools</div>
           <div class="backup-actions">
             <button id="btn-open-import" type="button" class="btn btn-secondary btn-full">📥 Import Movies &amp; Shows</button>
-            <button id="btn-open-categories" type="button" class="btn btn-secondary btn-full">🏷️ Categories &amp; Platforms</button>
+            <button id="btn-open-categories" type="button" class="btn btn-secondary btn-full">🏷️ Genres &amp; Platforms</button>
           </div>
         </div>
 
         <div class="settings-section">
           <div class="settings-section-title">Backup &amp; Restore</div>
           <p class="muted" style="margin: 0 0 12px; font-size: 0.84rem;">
-            Your movies, TV shows, categories, platforms, and theme are saved automatically on this device. Export a JSON backup anytime to keep a spare copy.
+            Your movies, TV shows, genres, platforms, and theme are saved automatically on this device. Export a JSON backup anytime to keep a spare copy.
           </p>
           <div class="backup-actions">
             <button id="btn-export-json" type="button" class="btn btn-primary btn-full">⬇ Export JSON Backup</button>
@@ -689,8 +695,8 @@
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <!-- App Modules (flat in root folder) -->
-  <script src="storage.js?v=17"></script>
-  <script src="importer.js?v=17"></script>
-  <script src="app.js?v=17"></script>
+  <script src="storage.js?v=18"></script>
+  <script src="importer.js?v=18"></script>
+  <script src="app.js?v=18"></script>
 </body>
 </html>
